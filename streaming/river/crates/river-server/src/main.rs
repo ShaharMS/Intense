@@ -69,6 +69,8 @@ mod tile_diagnostics;
 #[path = "caching/raster_cache.rs"]
 mod raster_cache;
 mod source_connections;
+mod sources;
+use sources::{Connection, SourceInput};
 #[path = "settings/encoding_settings.rs"]
 mod encoding_settings;
 #[path = "settings/configuration.rs"]
@@ -80,6 +82,7 @@ mod http3;
 mod read_policy;
 #[path = "settings/settings_api.rs"]
 mod settings_api;
+mod diagnostics;
 mod compatibility;
 mod maps;
 mod errors;
@@ -102,9 +105,9 @@ struct AppState {
     configuration_lock: Arc<Mutex<()>>,
     map_catalog: Arc<maps::Catalog>,
     assets: Arc<RwLock<image_state::Assets>>,
-    s3_sources: Arc<RwLock<HashMap<String, S3Source>>>,
-    s3_load_lock: Arc<RwLock<()>>,
-    s3_object_loads: Arc<Mutex<HashMap<String, std::sync::Weak<Mutex<()>>>>>,
+    sources: Arc<RwLock<HashMap<String, Connection>>>,
+    source_load_lock: Arc<RwLock<()>>,
+    object_loads: Arc<Mutex<HashMap<String, std::sync::Weak<Mutex<()>>>>>,
     s3_range_cache: Arc<remote_source::RangeCache>,
     decode_slots: Arc<adaptation::Admission>,
     source_io_slots: Arc<adaptation::Admission>,
@@ -136,6 +139,8 @@ struct S3Source {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase",deny_unknown_fields)]
 struct S3SourceInput {
+    #[serde(rename="type",default,skip_serializing_if="Option::is_none")]
+    kind: Option<sources::S3Kind>,
     id: String,
     name: String,
     endpoint: Option<String>,
@@ -209,13 +214,14 @@ async fn main() -> anyhow::Result<()> {
         .filter(|&value| value > 0)
         .unwrap_or(4);
     let assets = BTreeMap::new();
+    let sources = source_connections::build(&configuration.sources)?;
     let state = AppState {
         configuration_lock: Arc::new(Mutex::new(())),
         map_catalog: Arc::new(maps::Catalog::load()?),
         assets: image_state::Assets::shared(assets),
-        s3_sources: Arc::new(RwLock::new(HashMap::new())),
-        s3_load_lock: Arc::new(RwLock::new(())),
-        s3_object_loads: Arc::new(Mutex::new(HashMap::new())),
+        sources: Arc::new(RwLock::new(sources)),
+        source_load_lock: Arc::new(RwLock::new(())),
+        object_loads: Arc::new(Mutex::new(HashMap::new())),
         s3_range_cache: remote_source::RangeCache::from_env(),
         decode_slots: Arc::new(adaptation::Admission::new(decode_concurrency, "RIVER_DECODE_CONCURRENCY")),
         source_io_slots: Arc::new(adaptation::Admission::new(resources::plan().source_io_concurrency, "RIVER_SOURCE_IO_CONCURRENCY")),
@@ -231,7 +237,7 @@ async fn main() -> anyhow::Result<()> {
         "configured JPEG 2000 decode concurrency"
     );
 
-    source_connections::restore(&state).await?;
+
     let cors = cors::layer(&std::env::var("RIVER_CORS_ORIGINS").unwrap_or_else(|_| "*".into()))?;
     let app = Router::new()
         .route("/health", get(health))
@@ -240,24 +246,24 @@ async fn main() -> anyhow::Result<()> {
         .route("/docs/", get(api_docs::ui))
         .route("/swagger", get(|| async { axum::response::Redirect::temporary("/docs/") }))
         .nest_service("/docs/assets", ServeDir::new(std::env::var("RIVER_SWAGGER_ASSETS").unwrap_or_else(|_| "deploy/swagger".into())))
-        .route("/api/s3/sources", get(list_s3_sources).post(add_s3_source))
+        .route("/api/sources", get(sources::list).post(sources::add))
+        .route("/api/sources/{source_id}", axum::routing::delete(sources::remove))
+        .route("/api/s3/sources", get(sources::list_s3).post(sources::add_s3))
         .route(
             "/api/s3/sources/{source_id}",
-            axum::routing::delete(remove_s3_source),
+            axum::routing::delete(sources::remove_s3),
         )
         .route("/api/assets/{asset_id}/manifest", get(manifest))
         .route("/api/drivers", get(list_decoder_drivers))
         .route("/api/cache/ht", get(ht_cache_status))
         .route("/api/formats", get(list_raster_formats))
-        .route("/api/settings/configuration", get(settings_api::export).put(settings_api::import))
-        .route("/api/settings/cache-learning", get(settings_api::get_cache_learning).put(settings_api::put_cache_learning).delete(settings_api::reset_cache_learning))
+        .route("/api/settings", get(settings_api::inspect).merge(
+            axum::routing::put(settings_api::update).post(settings_api::reset)
+                .route_layer(axum::middleware::from_fn(settings_api::admin_only))))
+        .route("/api/throughput", get(diagnostics::throughput))
+        .route("/api/caching", get(diagnostics::caching))
         .route("/api/diagnostics/resources", get(|| async {Json(resources::diagnostics())}))
-        .route("/api/settings/adaptation", get(settings_api::get_adaptation).put(settings_api::put_adaptation).delete(settings_api::reset_adaptation))
-        .route("/api/settings/shared-cache", get(settings_api::get_shared_cache).put(settings_api::put_shared_cache).delete(settings_api::reset_shared_cache))
         .route("/api/diagnostics/source-reads", get(settings_api::get_source_reads).put(settings_api::put_source_reads).delete(settings_api::clear_source_reads))
-        .route("/api/settings/read-policy", get(settings_api::get_policy).put(settings_api::put_policy))
-        .route("/api/settings/drivers", get(settings_api::get_drivers).put(settings_api::put_drivers))
-        .route("/api/settings/encoding", get(get_encoding_settings).put(put_encoding_settings))
         .route("/wmts", get(wmts))
         .route("/map", get(maps::viewer))
         .route("/map/viewer.js", get(maps::script))
@@ -1071,8 +1077,8 @@ async fn manifest(State(state): State<AppState>, Path(asset_id): Path<String>,qu
 async fn resolved_asset(state: &AppState, id: &AssetId) -> anyhow::Result<Option<ImageState>> {
     if !state.assets.read().await.contains_key(id) {
         if let Some((source,key))=remote_asset_key(&id.0).or_else(||image_state::lookup_locator(&id.0)) {
-            if source.is_empty() && id.0.starts_with("filev-") {
-                let asset = compatibility::resolve_local(state,&key).await?;
+            if id.0.starts_with("filev-") {
+                let asset = compatibility::resolve_local(state,&source,&key).await?;
                 anyhow::ensure!(asset.manifest.asset_id == *id,"Local file version changed; reopen the original local key");
                 return Ok(Some(asset));
             }
@@ -1088,6 +1094,15 @@ async fn resolved_asset(state: &AppState, id: &AssetId) -> anyhow::Result<Option
         }
     }
     let Some(mut asset) = state.assets.read().await.get(id).cloned() else { return Ok(None); };
+    if id.0.starts_with("filev-") {
+        let reader = asset.source.as_ref().and_then(|s| s.remote.as_ref()).context("Filesystem reader unavailable")?;
+        let path = reader.local_path.clone().context("Filesystem path unavailable")?;
+        let Some(Connection::Filesystem(source)) = state.sources.read().await.get(&reader.source_id).cloned() else {
+            return Ok(None);
+        };
+        let current = tokio::task::spawn_blocking(move || file_version_id(&source.id, &source.path, &path)).await??;
+        anyhow::ensure!(current == id.0, "File version changed; reopen the source locator");
+    }
     let Some(source) = asset.source.as_ref().filter(|source| source.remote.is_none()).cloned()
         else { return Ok(Some(asset)); };
     if asset.local_header.get().is_none() && !source.is_available() { return Ok(Some(asset)); }
@@ -1144,77 +1159,6 @@ fn valid_s3_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
 }
 
-#[instrument(name = "river.http.s3.source.add", skip(state, input), fields(source_id = %input.id))]
-async fn add_s3_source(
-    State(state): State<AppState>,
-    Json(input): Json<S3SourceInput>,
-) -> Response {
-    let _configuration=state.configuration_lock.lock().await;
-    let source = match source_from_input(&input) {
-        Ok(source) => source,
-        Err(error) => return errors::reply(StatusCode::BAD_REQUEST,"invalid_s3_source",format!("Invalid S3 connection: {error:#}"),serde_json::json!({"sourceId":input.id})),
-    };
-    let _load = state.s3_load_lock.write().await;
-    let mut sources = state.s3_sources.write().await;
-    if sources.len() >= 100 && !sources.contains_key(&input.id) {
-        return (StatusCode::CONFLICT, Json(serde_json::json!({"code":"s3_source_limit","message":"At most 100 connections are supported."}))).into_response();
-    }
-    let mut replacement = sources.clone();
-    replacement.insert(input.id.clone(), source.clone());
-    if source_connections::save(&replacement).is_err() { return errors::reply(StatusCode::INTERNAL_SERVER_ERROR,"source_settings_persistence_failed","Could not persist S3 connections. Check write access and free space for the River configuration volume.",serde_json::json!({})); }
-    *sources = replacement;
-    read_policy::reset(&input.id);
-    drop(sources);
-    state.assets.write().await.retain(|id, asset| remote_asset_key(&id.0).is_none_or(|(source_id, _)| source_id != input.id) && asset.source.as_ref().and_then(|s| s.remote.as_ref()).is_none_or(|remote| remote.local_path.is_some() || remote.source_id != input.id));
-    Json(serde_json::json!({
-        "id": source.id, "name": source.name, "endpoint": source.endpoint,
-        "bucket": source.bucket, "region": source.region, "prefix": source.prefix,
-        "credentialsStored": true, "credentialsReturned": false, "maxRetries":source.connection.max_retries.unwrap_or(2)
-    }))
-    .into_response()
-}
-
-async fn list_s3_sources(State(state): State<AppState>) -> Response {
-    let sources = state
-        .s3_sources
-        .read()
-        .await
-        .values()
-        .map(|source| {
-            serde_json::json!({
-                "id": source.id, "name": source.name, "endpoint": source.endpoint,
-                "bucket": source.bucket, "region": source.region, "prefix": source.prefix,
-                "credentialsStored": true, "credentialsReturned": false, "maxRetries":source.connection.max_retries.unwrap_or(2)
-            })
-        })
-        .collect::<Vec<_>>();
-    Json(sources).into_response()
-}
-
-async fn remove_s3_source(
-    State(state): State<AppState>,
-    Path(source_id): Path<String>,
-) -> Response {
-    let _configuration=state.configuration_lock.lock().await;
-    let _load = state.s3_load_lock.write().await;
-    let mut sources = state.s3_sources.write().await;
-    let mut replacement = sources.clone();
-    if replacement.remove(&source_id).is_some() {
-        if source_connections::save(&replacement).is_err() { return errors::reply(StatusCode::INTERNAL_SERVER_ERROR,"source_settings_persistence_failed","Could not persist S3 connections. Check write access and free space for the River configuration volume.",serde_json::json!({})); }
-        *sources = replacement;
-        read_policy::reset(&source_id);
-        drop(sources);
-        state.assets.write().await.retain(|id, asset| remote_asset_key(&id.0).is_none_or(|(id, _)| id != source_id) && asset.source.as_ref().and_then(|s| s.remote.as_ref()).is_none_or(|remote| remote.local_path.is_some() || remote.source_id != source_id));
-        StatusCode::NO_CONTENT.into_response()
-    } else {
-        (
-            StatusCode::NOT_FOUND,
-            Json(serde_json::json!({"code":"s3_source_not_found"})),
-        )
-            .into_response()
-    }
-}
-
 fn is_jpeg2000_key(key: &str) -> bool {
     let key = key.to_ascii_lowercase();
     [".jp2", ".j2k", ".j2c", ".jpc", ".jph", ".jhc"].iter().any(|extension| key.ends_with(extension))
@@ -1229,12 +1173,12 @@ async fn prepare_s3_image(
     let registration_started = std::time::Instant::now();
     // Configuration mutations exclude opens, while distinct objects may load
     // concurrently. Duplicate requests share only their own object's gate.
-    let _load = state.s3_load_lock.read().await;
+    let _load = state.source_load_lock.read().await;
     let key = input.key.trim_start_matches('/');
     if !is_jpeg2000_key(key) {
         return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"code":"unsupported_object","message":"JPEG 2000 .jp2/.j2k/.j2c/.jpc and HTJ2K .jph/.jhc objects are accepted."}))).into_response();
     }
-    let Some(source) = state.s3_sources.read().await.get(&source_id).cloned() else {
+    let Some(Connection::S3(source)) = state.sources.read().await.get(&source_id).cloned() else {
         return (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({"code":"s3_source_not_found"})),
@@ -1243,7 +1187,7 @@ async fn prepare_s3_image(
     };
     let remote_id = remote_asset_id(&source_id, key);
     let gate = {
-        let mut gates = state.s3_object_loads.lock().await;
+        let mut gates = state.object_loads.lock().await;
         gates.retain(|_, gate| gate.strong_count() > 0);
         if let Some(gate) = gates.get(&remote_id).and_then(std::sync::Weak::upgrade) { gate }
         else {
@@ -1392,10 +1336,16 @@ fn current_trace_id() -> String {
 
 fn decode_concurrency_from_env() -> usize { resources::plan().decode_concurrency }
 
-fn file_version_id(path: &FsPath) -> anyhow::Result<String> {
+fn file_version_id(source_id: &str, root: &FsPath, path: &FsPath) -> anyhow::Result<String> {
     let absolute = fs::canonicalize(path)?;
+    anyhow::ensure!(absolute.starts_with(root), "Image resolves outside its registered directory");
     let metadata = fs::metadata(&absolute)?;
-    let identity = serde_json::to_vec(&(&absolute,metadata.len(),metadata.modified()?))?;
+    anyhow::ensure!(metadata.is_file(), "Image must be a regular file");
+    #[cfg(unix)]
+    let inode = std::os::unix::fs::MetadataExt::ino(&metadata);
+    #[cfg(not(unix))]
+    let inode = ();
+    let identity = serde_json::to_vec(&(source_id,root,&absolute,inode,metadata.len(),metadata.modified()?))?;
     Ok(format!("filev-{}",hex::encode(Sha256::digest(identity))))
 }
 
@@ -1407,15 +1357,15 @@ mod identity_tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("one.jp2");
         std::fs::write(&path,b"first").unwrap();
-        let first = super::file_version_id(&path).unwrap();
-        assert_eq!(first,super::file_version_id(&path).unwrap());
+        let first = super::file_version_id("fixture",directory.path(),&path).unwrap();
+        assert_eq!(first,super::file_version_id("fixture",directory.path(),&path).unwrap());
         assert!(first.starts_with("filev-"));
         assert!(river_core::AssetId(first.clone()).validate().is_ok());
         std::fs::write(&path,b"second-size").unwrap();
-        assert_ne!(first,super::file_version_id(&path).unwrap());
+        assert_ne!(first,super::file_version_id("fixture",directory.path(),&path).unwrap());
         let other = directory.path().join("other.jp2");
         std::fs::copy(&path,&other).unwrap();
-        assert_ne!(super::file_version_id(&path).unwrap(),super::file_version_id(&other).unwrap());
+        assert_ne!(super::file_version_id("fixture",directory.path(),&path).unwrap(),super::file_version_id("fixture",directory.path(),&other).unwrap());
     }
     #[test]
     fn remote_identity_preserves_nested_and_unicode_keys() {

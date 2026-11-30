@@ -44,6 +44,13 @@ pub async fn normalize(request:Request,next:Next)->Response {
     let request_id=uuid::Uuid::new_v4().to_string();
     let span = tracing::error_span!(crate::console_log::REQUEST_SPAN, %request_id, %route);
     let response=next.run(request).instrument(span).await;
+    if method == "GET" && matches!(route.as_str(), "/wmts" | "/streamer/v1/{z}/{x}/{y}/{file}" | "/api/maps/{layer}/{z}/{x}/{y}") {
+        use axum::body::HttpBody;
+        if response.status().is_success() && response.headers().get(header::CONTENT_TYPE)
+            .is_some_and(|v| v.as_bytes().starts_with(b"image/")) {
+            crate::diagnostics::record_tile(response.body().size_hint().exact());
+        }
+    }
     if !response.status().is_client_error() && !response.status().is_server_error() {
         crate::console_log::summarize(&response, &request_id, &route, &method, "", started);
         return response;

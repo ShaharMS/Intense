@@ -10,7 +10,7 @@ for v in versions.values():assert v['container'].startswith('river-goal-');v['im
 cfgs={v:json.loads(subprocess.check_output(['docker','inspect',versions[v]['container']]))[0] for v in versions}
 assert sorted(cfgs['baseline']['Config']['Env'])==sorted(cfgs['candidate']['Config']['Env']),'Server environments differ'
 for key in ['Memory','NanoCpus','CpuQuota','CpuPeriod','CpusetCpus']:assert cfgs['baseline']['HostConfig'][key]==cfgs['candidate']['HostConfig'][key],key
-for v in versions:versions[v]['readPolicy']=json.loads(h.http(versions[v]['api']+'/api/settings/read-policy'))['settings']
+for v in versions:versions[v]['readPolicy']=json.loads(h.http(versions[v]['api']+'/api/settings?section=read-policy'))['settings']
 assert versions['baseline']['readPolicy']==versions['candidate']['readPolicy'],'Read policies differ'
 raw=(root/'manifest.json').read_bytes();origin=json.loads(h.http(a.origin_control+'/__manifest'));assert origin['sha256']==h.sha(raw)
 probe="import json,sys,urllib.request;print(json.dumps(json.load(urllib.request.urlopen(sys.argv[1]+'/__manifest',timeout=3))))"
@@ -25,7 +25,7 @@ try:
    for _ in range(100):
     try:h.http(v['api']+'/api/drivers');break
     except OSError:time.sleep(.1)
-   assert json.loads(h.http(v['api']+'/api/settings/read-policy'))['settings']==v['readPolicy'],'Runtime read policy changed'
+   assert json.loads(h.http(v['api']+'/api/settings?section=read-policy'))['settings']==v['readPolicy'],'Runtime read policy changed'
    sid='adjacent-'+uuid.uuid4().hex;endpoint=a.origin+'/'+sid
    try:
     h.http(v['api']+'/api/s3/sources',dict(id=sid,name=sid,bucket='fixture',region='us-east-1',endpoint=endpoint,accessKeyId='fixture',secretAccessKey='fixture',allowHttp=True),'POST')

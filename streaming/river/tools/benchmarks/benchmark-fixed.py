@@ -3,7 +3,7 @@ Manifest: {primary: case-name, environment: description, cases: [{name,file,sha2
 reference,referenceSha256,z,x,y,tileSize,maxZoom,driver}]}. Paths relative to manifest.
 Run only dedicated test containers; effective settings must match the manifest.
 """
-import argparse, hashlib, io, json, platform, re, socket, statistics, subprocess, threading, time, uuid
+import argparse, hashlib, io, json, os, platform, re, socket, statistics, subprocess, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
@@ -51,15 +51,18 @@ def http(url, data=None, method=None, include_headers=False):
     except HTTPError as e:
         raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')}") from e
 def _http(url,data,method,include_headers):
+    headers={'Content-Type':'application/json'}
+    if urlsplit(url).path == '/api/settings' and (method in ('PUT','POST') or 'section=configuration' in url):
+        headers['Authorization'] = 'Bearer ' + os.environ['RIVER_ADMIN_TOKEN']
     with urlopen(Request(url, data=None if data is None else json.dumps(data).encode(),
-                         headers={'Content-Type':'application/json'}, method=method), timeout=30) as r:
+                         headers=headers, method=method), timeout=30) as r:
         body=r.read()
         return (body,dict(r.headers)) if include_headers else body
 
 def runtime_settings(api):
     # Read only public tuning fields, never configuration/source credentials.
-    policy=json.loads(http(api+'/api/settings/read-policy'))
-    return dict(readPolicy=policy['settings'],explicitOverfetchCap=policy['explicitOverfetchCap'],effectiveAdaptiveOverfetchRatio=policy['effectiveAdaptiveOverfetchRatio'],webpMethod=json.loads(http(api+'/api/settings/encoding'))['webpMethod'])
+    policy=json.loads(http(api+'/api/settings?section=read-policy'))
+    return dict(readPolicy=policy['settings'],explicitOverfetchCap=policy['explicitOverfetchCap'],effectiveAdaptiveOverfetchRatio=policy['effectiveAdaptiveOverfetchRatio'],webpMethod=json.loads(http(api+'/api/settings?section=encoding'))['webpMethod'])
 def keepalive_repeat(url,expected):
     """Measure a cached response on a verified reused channel, not TCP setup.
 

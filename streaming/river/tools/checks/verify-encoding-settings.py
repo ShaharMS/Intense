@@ -36,7 +36,7 @@ def restart():
 try:
     for body,auth in [({'webpMethod':7},False),({'webpMethod':-1},True),({'webpMethod':4,'unexpected':1},True)]:
         try:
-            request('/api/settings/encoding',body,'PUT',auth).close();raise AssertionError('invalid/unauthorized update accepted')
+            request('/api/settings?section=encoding',body,'PUT',auth).close();raise AssertionError('invalid/unauthorized update accepted')
         except HTTPError as error:assert error.code in (400,401,403,422),error.code
     json_request('/api/s3/sources',{'id':'encoding-test','name':'encoding-test','endpoint':f'http://host.docker.internal:{server.server_port}','allowHttp':True,'bucket':'fixture','accessKeyId':'fixture','secretAccessKey':'fixture'})
     asset=json_request('/api/s3/sources/encoding-test/assets',{'key':'test.j2k'})['assetId'];meta=json_request('/api/assets/'+asset+'/manifest')
@@ -44,14 +44,14 @@ try:
         TILEMATRIXSET='RiverPixel-'+asset,TILEMATRIX=meta['resolutionLevels']-1,TILEROW=0,TILECOL=0))
     payloads={}
     for method in (0,4,0):
-        assert json_request('/api/settings/encoding',{'webpMethod':method},'PUT')['webpMethod']==method
+        assert json_request('/api/settings?section=encoding',{'webpMethod':method},'PUT')['webpMethod']==method
         with request('/wmts?'+query) as response:body=response.read()
         if method in payloads:assert body==payloads[method],'method-specific cached result changed'
         payloads[method]=body
     assert payloads[0]!=payloads[4],'method change returned old encoded cache entry'
     for method in (4,0):
-        json_request('/api/settings/encoding',{'webpMethod':method},'PUT');restart()
-        assert json_request('/api/settings/encoding')['webpMethod']==method
+        json_request('/api/settings?section=encoding',{'webpMethod':method},'PUT');restart()
+        assert json_request('/api/settings?section=encoding')['webpMethod']==method
         assert json_request('/api/s3/sources/encoding-test/assets',{'key':'test.j2k'})['assetId']==asset
         with request('/wmts?'+query) as response:assert response.read()==payloads[method],'disk cache mixed encoding methods'
     print('PASS: API validation without authentication, live method changes, separate memory/disk cache entries, persisted settings and S3 source after restart')

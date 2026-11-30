@@ -27,7 +27,7 @@ try:
  data=call('/streamer/v1/4/0/0/tile.png?'+urllib.parse.urlencode(dict(image=locator,driver='openjpeg')))
  with Image.open(io.BytesIO(data)) as im:actual=im.convert('RGB').tobytes()
  with Image.open(ROOT/'corpus/synthetic-texture-reference.png') as im:assert actual==im.convert('RGB').crop((0,0,256,256)).tobytes()
- policy=json.loads(call('/api/settings/read-policy'))['sources'][sid];assert Proxy.failed;assert policy['metadataOverfetch']['unmeasuredSamples']>=1,policy
+ policy=json.loads(call('/api/settings?section=read-policy'))['sources'][sid];assert Proxy.failed;assert policy['metadataOverfetch']['unmeasuredSamples']>=1,policy
  (ROOT/'target/tests/container-retry-feedback.json').write_text(json.dumps(dict(passed=True,exactPixels=True,retryExcluded=True,source=policy),indent=2)+'\n');print('Successful retry excluded from measured feedback; output pixels exact')
 finally:
  call('/api/s3/sources/'+sid,method='DELETE');server.shutdown();server.server_close()

@@ -18,8 +18,21 @@ mod tests {
         for route in ["/ws", "/ws/tiles", "/api/ws-capabilities"] {
             assert!(spec["paths"].get(route).is_none(), "retired route {route}");
         }
-        for route in ["/api/tiles/{image}", "/health", "/api/assets/{asset_id}/manifest", "/api/drivers", "/api/settings/cache-learning", "/api/settings/shared-cache", "/api/settings/adaptation", "/api/formats", "/api/cache/ht", "/wmts", "/api/s3/sources", "/api/s3/sources/{source_id}", ] {
+        for route in ["/api/tiles/{image}", "/health", "/api/assets/{asset_id}/manifest", "/api/drivers", "/api/settings", "/api/throughput", "/api/caching", "/api/formats", "/api/cache/ht", "/wmts", "/api/sources", "/api/sources/{source_id}", "/api/s3/sources", "/api/s3/sources/{source_id}", ] {
             assert!(spec["paths"].get(route).is_some(), "undocumented route {route}");
+        }
+        let paths = spec["paths"].as_object().unwrap();
+        assert_eq!(paths.keys().filter(|key| key.starts_with("/api/settings")).count(), 1);
+        for (path, methods) in paths {
+            for (method, op) in methods.as_object().unwrap() {
+                if method == "parameters" { continue; }
+                let tags = op["tags"].as_array().expect("every operation needs a Swagger group");
+                assert_eq!(tags.len(), 1, "{method} {path}");
+                assert!(spec["tags"].as_array().unwrap().iter().any(|t| t["name"] == tags[0]));
+            }
+        }
+        for path in ["/wmts", "/api/tiles/{image}", "/streamer/v1/{z}/{x}/{y}/tile.{ext}"] {
+            assert_eq!(paths[path]["get"]["tags"], serde_json::json!(["Tiles"]));
         }
     }
 }

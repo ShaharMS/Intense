@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import urlopen
 p=argparse.ArgumentParser();p.add_argument('--old-api',required=True);p.add_argument('--new-api',required=True);p.add_argument('--runs',type=int,default=3);p.add_argument('--report',required=True);a=p.parse_args()
 root=Path(__file__).resolve().parents[2];out=root/'target/benchmarks'/a.report;out.mkdir(exist_ok=True)
-for api in [a.old_api,a.new_api]:assert json.load(urlopen(api+'/api/settings/encoding'))['webpMethod']==0,'use matching encoding settings'
+for api in [a.old_api,a.new_api]:assert json.load(urlopen(api+'/api/settings?section=encoding'))['webpMethod']==0,'use matching encoding settings'
 cases={
  'small-complete':['--objects','tiny','small','--complete'],
  'large-preview':['--objects','large','--verify-preview-pixels','--preview-reference',str(root/'target/benchmarks/grok-large-reference-m54.ppm')],

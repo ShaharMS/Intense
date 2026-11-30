@@ -4,6 +4,7 @@ Only existing River Compose replica slots are accepted. Does not promote release
 """
 from wmts_timing import render_elapsed_ms
 import importlib.util
+import os
 import argparse,hashlib,io,itertools,json,math,statistics,subprocess,time,urllib.error,urllib.parse,urllib.request,uuid
 from pathlib import Path
 from PIL import Image
@@ -78,7 +79,7 @@ for c in all_cases:assert hashlib.sha256((manifest_path.parent/c['reference']).r
 ip=subprocess.check_output(['docker','inspect',args.origin_container,'--format','{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'],text=True).strip()
 def http(url,data=None,method=None):
  try:
-  with urllib.request.urlopen(urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'},method=method),timeout=40) as r:return r.read(),dict(r.headers)
+  with urllib.request.urlopen(urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json',**({'Authorization':'Bearer '+os.environ['RIVER_ADMIN_TOKEN']} if '/api/settings?' in url and method in ('PUT','POST') else {})},method=method),timeout=40) as r:return r.read(),dict(r.headers)
  except urllib.error.HTTPError as error:
   body=error.read(8193);error.response_body=body[:8192].decode(errors='replace');error.add_note(error.response_body);raise
 def js(url,*rest):return json.loads(http(url,*rest)[0])
@@ -154,11 +155,11 @@ def sample(c,version,trial,phase):
  if not args.common_policy:policy['indexHeaders']=dict(mode='adaptive',windowBytes=1048576,maxExtraBytes=33554432)
  sid='controlled-'+uuid.uuid4().hex;endpoint=f'http://{ip}:8000/{sid}'
  try:
-  js(api+'/api/settings/read-policy',policy,'PUT')
-  effective=js(api+'/api/settings/read-policy')['settings']
+  js(api+'/api/settings?section=read-policy',policy,'PUT')
+  effective=js(api+'/api/settings?section=read-policy')['settings']
   public={key:effective[key] for key in policy}
   assert public==policy,('Effective read policy differs from requested control',version,public,policy)
-  encoding=js(api+'/api/settings/encoding')
+  encoding=js(api+'/api/settings?section=encoding')
   controls=report.setdefault('publicSettingsControls',{})
   snapshot=dict(readPolicy=public,encoding=encoding)
   if version in controls:assert controls[version]==snapshot,('Public tuning changed across restarts',version)
@@ -191,7 +192,7 @@ def sample(c,version,trial,phase):
   repeat_times.append((finished_at-repeated_at)*1000)
   repeat_phases.append(dict(headersMs=(headers_at-repeated_at)*1000,bodyMs=(finished_at-headers_at)*1000,wallMs=repeat_times[-1],serverMs=render_elapsed_ms(rh),decoderRoute=rh.get('x-river-decoder-route'),responseBytes=len(repeat)))
   assert repeat==body and js(control)['wire']==wire
- observation=js(api+'/api/settings/read-policy')['sources'][sid];reads=js(api+'/api/diagnostics/source-reads')
+ observation=js(api+'/api/settings?section=read-policy')['sources'][sid];reads=js(api+'/api/diagnostics/source-reads')
  if args.capture_source_reads:
   js(api+'/api/diagnostics/source-reads',dict(enabled=False),'PUT')
   assert reads['enabled'] and not reads['summary']['partial'],'Diagnostic trace was disabled or evicted; do not use incomplete evidence.'
@@ -217,7 +218,7 @@ def sample(c,version,trial,phase):
  (rows if phase=='timed' else smoke).append(row);save();print(json.dumps({k:row[k] for k in ['case','version','trial','phase','wallMs','wire']}),flush=True)
 original_policies={}
 for api in dict.fromkeys(v['api'] for v in versions.values()):
- policy=js(api+'/api/settings/read-policy')
+ policy=js(api+'/api/settings?section=read-policy')
  if 'configuredSettings' in policy:
   original_policies[api]=policy['configuredSettings']
 try:
@@ -232,8 +233,8 @@ finally:
    http(api+'/api/s3/sources/'+sid,method='DELETE')
  finally:
   for api,policy in original_policies.items():
-   js(api+'/api/settings/read-policy',policy,'PUT')
-   assert js(api+'/api/settings/read-policy')['configuredSettings']==policy,'Configured policy was not restored'
+   js(api+'/api/settings?section=read-policy',policy,'PUT')
+   assert js(api+'/api/settings?section=read-policy')['configuredSettings']==policy,'Configured policy was not restored'
 summary={}
 for c in ([] if args.smoke_only else cases):
  name=c['name'];d=[];io_equal=[]

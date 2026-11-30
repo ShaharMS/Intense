@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "River raster streaming API",
-    "version": "m1233",
-    "description": "River direct-source image streaming API. No image catalog, bucket browsing, or viewer. Open original source URLs using tile-info and streamer routes."
+    "version": "m1234",
+    "description": "River serves JPEG 2000 imagery from registered S3 and filesystem sources. Start with Tiles for image metadata, WMTS and compatibility tiles. Diagnostics report live per-process measurements. Use Authorize to enter the RIVER_ADMIN_TOKEN bearer token for settings writes and sensitive reads. Errors return a machine-readable code, message, HTTP status and requestId."
   },
   "servers": [
     {
@@ -30,55 +30,11 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -91,7 +47,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Image dimensions, coding information and available decode paths.",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,47 +57,31 @@
             }
           },
           "400": {
-            "description": "invalid_manifest_query: includeStructure must be true or false."
+            "$ref": "#/components/responses/Error400"
           },
           "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
           "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
           },
           "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         },
         "parameters": [
@@ -177,7 +117,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Installed decoder inventory with runtime availability.",
             "content": {
               "application/json": {
                 "schema": {
@@ -189,55 +129,11 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -250,7 +146,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Supported output format descriptors and encoder availability.",
             "content": {
               "application/json": {
                 "schema": {
@@ -262,55 +158,11 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -323,7 +175,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "HT cache status for this build. Builds without the GPU cache return enabled=false.",
             "content": {
               "application/json": {
                 "schema": {
@@ -332,55 +184,11 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -393,67 +201,23 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Source summaries sorted by ID. Credentials are omitted.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/S3ConnectionSummary"
                   }
                 }
               }
             }
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       },
@@ -464,64 +228,38 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response",
+            "description": "Registered source summary. A repeated ID replaces its connection and resets its learned read profile.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/S3ConnectionSummary"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
           },
           "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         },
         "requestBody": {
@@ -543,65 +281,23 @@
           "Storage"
         ],
         "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
+          "204": {
+            "description": "Source removed. Empty response body."
           },
           "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
           "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         },
         "parameters": [
@@ -614,7 +310,8 @@
             },
             "description": ""
           }
-        ]
+        ],
+        "description": "Remove an S3 connection by ID."
       }
     },
     "/wmts": {
@@ -864,193 +561,34 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
           },
           "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/settings/encoding": {
-      "get": {
-        "summary": "Get the active persisted encoding setting",
-        "responses": {
-          "200": {
-            "description": "Active WebP encoding method"
-          },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
           },
           "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
           },
           "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Persist and apply WebP encoding method",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "webpMethod"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "webpMethod": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 6
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Saved and active; applies to new renders"
+            "$ref": "#/components/responses/Error503"
           },
-          "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "504": {
+            "$ref": "#/components/responses/Error504"
           },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -1058,7 +596,7 @@
     "/streamer/v1/{z}/{x}/{y}/tile.{ext}": {
       "get": {
         "tags": [
-          "Compatibility"
+          "Tiles"
         ],
         "summary": "WMTS tiles using a streamer URL template",
         "description": "Connected S3 object URLs, locators and asset IDs are accepted without manifest requests. URL-encode the complete image value once as an outer query value. Without geometry parameters, uses existing River 512-pixel WMTS matrix semantics. Explicit geometry requires tileSize and maxZoom together: sourceSpan = tileSize * 2^(maxZoom-z), bitmapEdge = round(tileSize * tilePixelRatio). minZoom defaults to 0 and tilePixelRatio to 1. Rows increase downward. Native JP2 reductions only optimize decoding; output is resampled as needed. Black/transparent padding follows scaling; crop clips to image bounds. When no geometry overrides are supplied, tiles are256pixels at ratio1; maxzoom=max(0,ceil(log2(max(width,height)/256))) and minzoom=0, exactly matching /api/tiles/{image}. Use that tile-info endpoint or an external service with the identical policy. Explicit geometry overrides and WMTS remain unchanged. edge=transparent returns fixed-size tiles with transparent padding.",
@@ -1115,7 +653,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "URL-encoded S3 URI or HTTP object URL on exactly one connected S3 source, or an existing River asset ID/S3 locator. Headers are opened lazily; source images are unchanged.",
+            "description": "URL-encoded source://<id>/<relative-key>, S3 URI or HTTP object URL on exactly one connected S3 source, or an existing River asset ID/S3 locator. Headers are opened lazily; source images are unchanged.",
             "example": "s3://my-bucket/folder/image.jp2"
           },
           {
@@ -1234,282 +772,34 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error400"
           },
           "404": {
-            "description": "Image, source, tile or route unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
           },
           "422": {
-            "description": "Invalid body or image data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
           },
           "503": {
-            "description": "Driver or scheduler unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
           },
-          "500": {
-            "description": "Operation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/settings/configuration": {
-      "get": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Export complete managed configuration, including credentials",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RiverConfiguration"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Validate, atomically persist and replace complete managed configuration",
-        "description": "Replaces all sources, encoding and read policy. Failed validation/persistence leaves active settings unchanged. Clears remote asset registrations and learned observations after successful replacement. Does not change startup-only deployment environment.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RiverConfiguration"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
+          "504": {
+            "$ref": "#/components/responses/Error504"
           },
-          "400": {
-            "description": "Invalid configuration or source; nothing changed"
-          },
-          "500": {
-            "description": "Persistence failed; nothing changed"
-          }
-        }
-      }
-    },
-    "/api/settings/drivers": {
-      "get": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Read the active driver allowlist",
-        "responses": {
-          "200": {
-            "description": "Active driver settings",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "enabledDrivers": {
-                      "type": [
-                        "array",
-                        "null"
-                      ],
-                      "minItems": 1,
-                      "uniqueItems": true,
-                      "items": {
-                        "enum": [
-                          "openjpeg",
-                          "jp2grok",
-                          "openhtj2k",
-                          "nvjpeg2000"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "enabledDrivers"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Change the active driver allowlist",
-        "description": "Applies immediately to new requests. Null enables every available decoder.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "enabledDrivers": {
-                    "type": [
-                      "array",
-                      "null"
-                    ],
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "enum": [
-                        "openjpeg",
-                        "jp2grok",
-                        "openhtj2k",
-                        "nvjpeg2000"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "enabledDrivers"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Applied",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "enabledDrivers": {
-                      "type": [
-                        "array",
-                        "null"
-                      ],
-                      "minItems": 1,
-                      "uniqueItems": true,
-                      "items": {
-                        "enum": [
-                          "openjpeg",
-                          "jp2grok",
-                          "openhtj2k",
-                          "nvjpeg2000"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "enabledDrivers"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid driver allowlist"
-          }
-        }
-      }
-    },
-    "/api/settings/read-policy": {
-      "get": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Read policy, learned per-source latency and last planning decisions",
-        "description": "Actual successful source GET samples only. Process-local EWMA; reset on restart or connection replacement. Cache hits do not generate samples. Observe mode plans without applying changes. The settings field reports effective values. When present, configuredSettings reports the stored policy without materializing optional defaults. Use configuredSettings to snapshot and restore policy overrides.",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Settings"
-        ],
-        "summary": "Persist and apply adaptive read policy",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReadPolicy"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReadPolicy"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid policy"
-          },
-          "500": {
-            "description": "Persistence failed"
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -1522,7 +812,49 @@
         "summary": "Read the process-local source range trace",
         "responses": {
           "200": {
-            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown."
+            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "description": "Maximum retained events.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "evicted": {
+                      "type": "integer",
+                      "description": "Events dropped from the bounded trace.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       },
@@ -1533,7 +865,61 @@
         "summary": "Enable or disable source range tracing",
         "responses": {
           "200": {
-            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown."
+            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "description": "Maximum retained events.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "evicted": {
+                      "type": "integer",
+                      "description": "Events dropped from the bounded trace.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         },
         "requestBody": {
@@ -1563,7 +949,49 @@
         "summary": "Clear retained source range diagnostics",
         "responses": {
           "200": {
-            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown."
+            "description": "Bounded source-read trace with exclusive byte offsets, block/index positions, callsites, outcomes and timings. SDK internal physical attempts are explicitly unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "capacity": {
+                      "type": "integer",
+                      "description": "Maximum retained events.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "evicted": {
+                      "type": "integer",
+                      "description": "Events dropped from the bounded trace.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "summary": {
+                      "type": "object"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -1580,7 +1008,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Percent-encoded original s3:// or HTTP object URL matching exactly one configured source; versioned image IDs, local:<relative-key> and River locators also work."
+            "description": "Percent-encoded original s3:// or HTTP object URL matching exactly one configured source; versioned image IDs, source://<id>/<relative-key> and River locators also work."
           }
         ],
         "responses": {
@@ -1593,7 +1021,12 @@
                   "required": [
                     "bounds",
                     "minzoom",
-                    "maxzoom"
+                    "maxzoom",
+                    "assetId",
+                    "width",
+                    "height",
+                    "components",
+                    "resolutionLevels"
                   ],
                   "properties": {
                     "bounds": {
@@ -1615,6 +1048,21 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 23
+                    },
+                    "assetId": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "integer"
+                    },
+                    "height": {
+                      "type": "integer"
+                    },
+                    "components": {
+                      "type": "integer"
+                    },
+                    "resolutionLevels": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -1622,15 +1070,36 @@
             }
           },
           "400": {
-            "description": "Unresolved or ambiguous connected source"
+            "$ref": "#/components/responses/Error400"
           },
           "404": {
-            "description": "Image unavailable"
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
           "422": {
-            "description": "Image header or pixel pyramid unavailable"
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
-        }
+        },
+        "tags": [
+          "Tiles"
+        ]
       }
     },
     "/api/diagnostics/resources": {
@@ -1638,201 +1107,837 @@
         "summary": "Effective container resources, coordinated cache budgets, occupancy and memory-pressure decisions",
         "responses": {
           "200": {
-            "description": "Process-local resources and persistent cache diagnostics; no bucket enumeration or expensive tracing"
-          }
-        }
-      }
-    },
-    "/api/settings/cache-learning": {
-      "get": {
-        "summary": "Inspect workload-based cache allocation and protected limits",
-        "responses": {
-          "200": {
-            "description": "Current learning policy and targets"
-          }
-        }
-      },
-      "put": {
-        "summary": "Set live cache learning (administrator bearer token required)",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "enabled"
-                ],
-                "additionalProperties": false,
-                "properties": {
-                  "enabled": {
-                    "type": "boolean"
+            "description": "Process-local resources and persistent cache diagnostics; no bucket enumeration or expensive tracing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "type": "object"
+                    },
+                    "pressure": {
+                      "type": "object"
+                    },
+                    "caches": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CacheMetrics"
+                      }
+                    },
+                    "cacheLearning": {
+                      "type": "object"
+                    },
+                    "storage": {
+                      "type": "object"
+                    },
+                    "adaptation": {
+                      "type": "object"
+                    },
+                    "processRssBytes": {
+                      "type": "integer",
+                      "description": "Process resident memory.",
+                      "minimum": 0,
+                      "format": "int64"
+                    },
+                    "memoryAdmissionWaiters": {
+                      "type": "integer",
+                      "description": "Workers waiting for memory.",
+                      "minimum": 0,
+                      "format": "int64"
+                    }
                   }
                 }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated policy"
           },
-          "401": {
-            "description": "Administrator token required"
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         },
-        "security": [
-          {
-            "Administrator": []
-          }
-        ]
-      },
-      "delete": {
-        "summary": "Restore startup cache-learning setting (administrator token required)",
-        "responses": {
-          "200": {
-            "description": "Startup policy restored"
-          }
-        },
-        "security": [
-          {
-            "Administrator": []
-          }
+        "tags": [
+          "Diagnostics"
         ]
       }
     },
-    "/api/settings/adaptation": {
+    "/api/sources": {
       "get": {
-        "summary": "Inspect resource adaptation",
-        "responses": {
-          "200": {
-            "description": "Current effective state; credentials are omitted"
-          }
-        }
-      },
-      "put": {
-        "summary": "Replace live resource adaptation",
-        "security": [
-          {
-            "Administrator": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "mode"
-                ],
-                "properties": {
-                  "mode": {
-                    "type": "string",
-                    "example": "liberal,no-disk"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Applied after validation"
-          },
-          "400": {
-            "description": "Invalid settings or unreachable shared cache; previous settings remain active"
-          },
-          "401": {
-            "description": "Administrator token required"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Restore startup resource adaptation",
-        "security": [
-          {
-            "Administrator": []
-          }
+        "summary": "List named sources without credentials",
+        "tags": [
+          "Storage"
         ],
         "responses": {
           "200": {
-            "description": "Startup state restored"
-          },
-          "401": {
-            "description": "Administrator token required"
-          }
-        }
-      }
-    },
-    "/api/settings/shared-cache": {
-      "get": {
-        "summary": "Inspect Redis/Valkey cache pool",
-        "responses": {
-          "200": {
-            "description": "Current effective state; credentials are omitted"
-          }
-        }
-      },
-      "put": {
-        "summary": "Replace live Redis/Valkey cache pool",
-        "security": [
-          {
-            "Administrator": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "settings"
-                ],
-                "properties": {
-                  "settings": {
-                    "anyOf": [
+            "description": "Source summaries sorted by ID. Credentials are omitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
                       {
-                        "$ref": "#/components/schemas/SharedCacheSettings"
+                        "$ref": "#/components/schemas/S3ConnectionSummary"
                       },
                       {
-                        "type": "null"
+                        "$ref": "#/components/schemas/FilesystemSourceInput"
                       }
                     ]
                   }
                 }
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Applied after validation"
           },
-          "400": {
-            "description": "Invalid settings or unreachable shared cache; previous settings remain active"
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
-          "401": {
-            "description": "Administrator token required"
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       },
+      "post": {
+        "summary": "Register or replace a named source",
+        "tags": [
+          "Storage"
+        ],
+        "responses": {
+          "200": {
+            "description": "Registered source summary. A repeated ID replaces its connection and resets its learned read profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/S3ConnectionSummary"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FilesystemSourceInput"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceInput"
+              }
+            }
+          }
+        },
+        "description": "Filesystem source mutations require the Administrator bearer token.",
+        "security": [
+          {},
+          {
+            "Administrator": []
+          }
+        ]
+      }
+    },
+    "/api/sources/{source_id}": {
       "delete": {
-        "summary": "Restore startup Redis/Valkey cache pool",
+        "summary": "Remove a named source",
+        "tags": [
+          "Storage"
+        ],
+        "responses": {
+          "204": {
+            "description": "Source removed. Empty response body."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": ""
+          }
+        ],
+        "description": "Remove the named connection. Removing a filesystem source requires administrator authorization.",
+        "security": [
+          {},
+          {
+            "Administrator": []
+          }
+        ]
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Read settings or export a private configuration",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "encoding",
+                "drivers",
+                "read-policy",
+                "configuration",
+                "adaptation",
+                "shared-cache",
+                "cache-learning"
+              ]
+            },
+            "description": "Select the settings section. Omit for the public summary."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public summary, selected section diagnostics or authorized full configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RiverConfiguration"
+                    },
+                    {
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "description": "Missing or invalid administrator token for the selected section or method.",
+            "headers": {
+              "X-River-Request-Id": {
+                "description": "Correlation ID for the server log.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "description": "Without a section, returns a public summary. Encoding, drivers and read-policy are public. Configuration (including credentials), adaptation, shared-cache and cache-learning require the administrator bearer token. Authentication alone never selects a private export. Responses are not cacheable.",
+        "security": [
+          {},
+          {
+            "Administrator": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Apply settings for one section",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "encoding",
+                "drivers",
+                "read-policy",
+                "configuration",
+                "adaptation",
+                "shared-cache",
+                "cache-learning"
+              ]
+            },
+            "description": "Select one section to change."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Applied values or live diagnostics for the selected section. A successful configuration import reports applied, persisted and source count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "description": "Missing or invalid administrator token for the selected section or method.",
+            "headers": {
+              "X-River-Request-Id": {
+                "description": "Correlation ID for the server log.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "webpMethod"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "webpMethod": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabledDrivers": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "openjpeg",
+                            "jp2grok",
+                            "openhtj2k",
+                            "nvjpeg2000"
+                          ]
+                        },
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "enabledDrivers"
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReadPolicy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RiverConfiguration"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "mode"
+                    ],
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "example": "liberal,no-disk"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "settings"
+                    ],
+                    "properties": {
+                      "settings": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/components/schemas/SharedCacheSettings"
+                          },
+                          {
+                            "type": "object",
+                            "nullable": true,
+                            "enum": [
+                              null
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "enabled"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              },
+              "examples": {
+                "encoding": {
+                  "value": {
+                    "webpMethod": 4
+                  }
+                },
+                "drivers": {
+                  "value": {
+                    "enabledDrivers": [
+                      "openjpeg"
+                    ]
+                  }
+                },
+                "read-policy": {
+                  "value": {
+                    "mode": "observe",
+                    "minimumSamples": 16,
+                    "maxOverfetchRatio": 2
+                  }
+                },
+                "adaptation": {
+                  "value": {
+                    "mode": "liberal"
+                  }
+                },
+                "shared-cache": {
+                  "value": {
+                    "settings": null
+                  }
+                },
+                "cache-learning": {
+                  "value": {
+                    "enabled": true
+                  }
+                },
+                "configuration": {
+                  "summary": "Full import example for an empty installation",
+                  "description": "Use a private export from this installation when updating existing sources. An empty source list removes all registered connections.",
+                  "value": {
+                    "schemaVersion": 1,
+                    "sources": [],
+                    "encoding": {
+                      "webpMethod": 4
+                    },
+                    "readPolicy": {
+                      "mode": "observe",
+                      "minimumSamples": 16,
+                      "maxOverfetchRatio": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "security": [
           {
             "Administrator": []
           }
         ],
+        "description": "Requires the administrator token for every section. Encoding, drivers, read-policy and configuration update stored settings when persistence is enabled. Configuration is a full import and replaces the source list. Adaptation, shared-cache and cache-learning apply live overrides. Select the example matching the query parameter."
+      },
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Reset one settings section",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "section",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "encoding",
+                "drivers",
+                "read-policy",
+                "adaptation",
+                "shared-cache",
+                "cache-learning"
+              ]
+            },
+            "description": "Select one section to change."
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Startup state restored"
+            "description": "Defaults applied or selected live control restored. The body contains the resulting settings or diagnostics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
           },
           "401": {
-            "description": "Administrator token required"
+            "description": "Missing or invalid administrator token for the selected section or method.",
+            "headers": {
+              "X-River-Request-Id": {
+                "description": "Correlation ID for the server log.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "description": "The startup shared cache could not be reconnected during reset.",
+            "headers": {
+              "X-River-Request-Id": {
+                "description": "Correlation ID for the server log.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "description": "Requires the administrator token. No body. Encoding, drivers and read-policy return to defaults. Adaptation, shared-cache and cache-learning restore their startup controls. Configuration cannot be reset.",
+        "security": [
+          {
+            "Administrator": []
+          }
+        ]
+      }
+    },
+    "/api/maps": {
+      "get": {
+        "summary": "List configured map layers",
+        "tags": [
+          "Maps"
+        ],
+        "responses": {
+          "200": {
+            "description": "Named map layers with bounds, zoom limits, grid and attribution.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "layers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        }
+      }
+    },
+    "/api/maps/{layer}/{z}/{x}/{y}": {
+      "get": {
+        "summary": "Read a geographic map tile",
+        "tags": [
+          "Maps"
+        ],
+        "responses": {
+          "200": {
+            "description": "Encoded map tile, including transparent tiles for uncovered areas.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error408"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error504"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "z",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "x",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "y",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/throughput": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Inspect tile production and source read throughput",
+        "description": "Counts encoded WMTS, compatibility and map tile GET responses when River produces the response. Rates cover 60 seconds, including idle time at startup. These are server production rates. Network delivery, client rendering and decoder reads outside the source planner are outside their scope. Source profile replacement or restart resets its samples. Source read sampling pauses when adaptive reads are disabled.",
+        "responses": {
+          "200": {
+            "description": "Current process-local snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Throughput"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
+          }
+        }
+      }
+    },
+    "/api/caching": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Inspect cache occupancy, reuse and eviction",
+        "description": "Inspect RAM and disk cache budgets, occupancy, reuse, effective limits, learning targets and aggregate external cache counters. Counters are local to this process. Inspection does not fetch source objects.",
+        "responses": {
+          "200": {
+            "description": "Current process-local snapshot.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Caching"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "default": {
+            "$ref": "#/components/responses/ErrorDefault"
           }
         }
       }
@@ -1943,8 +2048,7 @@
                   "type": "integer"
                 }
               }
-            },
-            "required": []
+            }
           },
           "color": {
             "type": "object",
@@ -1962,8 +2066,7 @@
               "assumptionRecorded": {
                 "type": "boolean"
               }
-            },
-            "required": []
+            }
           },
           "capability": {
             "type": "object",
@@ -1981,8 +2084,7 @@
                   "type": "string"
                 }
               }
-            },
-            "required": []
+            }
           },
           "referenceOrigin": {
             "type": "object",
@@ -2041,8 +2143,7 @@
           "name": {
             "type": "string"
           }
-        },
-        "required": []
+        }
       },
       "Driver": {
         "type": "object",
@@ -2066,8 +2167,7 @@
           "progressiveQuality": {
             "type": "boolean"
           }
-        },
-        "required": []
+        }
       },
       "Format": {
         "type": "object",
@@ -2088,8 +2188,7 @@
             "type": "string",
             "nullable": true
           }
-        },
-        "required": []
+        }
       },
       "HtCache": {
         "type": "object",
@@ -2129,8 +2228,7 @@
             "type": "string",
             "nullable": true
           }
-        },
-        "required": []
+        }
       },
       "S3SourceInput": {
         "type": "object",
@@ -2183,6 +2281,12 @@
             "maximum": 10,
             "default": 2,
             "description": "Retries after the initial request;0 disables retries. Applies to SDK and native range reads, persists with the source. Omission uses RIVER_S3_MAX_RETRIES or2. Retry windows remain bounded by operation deadlines."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "s3"
+            ]
           }
         },
         "required": [
@@ -2283,10 +2387,7 @@
         ],
         "properties": {
           "tls": {
-            "type": [
-              "object",
-              "null"
-            ],
+            "type": "object",
             "description": "Native HTTPS listener settings applied at startup. ENV overrides the stored fields.",
             "additionalProperties": false,
             "properties": {
@@ -2325,13 +2426,11 @@
                 "minimum": 1,
                 "maximum": 65535
               }
-            }
+            },
+            "nullable": true
           },
           "enabledDrivers": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "minItems": 1,
             "uniqueItems": true,
             "items": {
@@ -2341,7 +2440,8 @@
                 "openhtj2k",
                 "nvjpeg2000"
               ]
-            }
+            },
+            "nullable": true
           },
           "schemaVersion": {
             "type": "integer",
@@ -2370,7 +2470,7 @@
             "type": "array",
             "maxItems": 100,
             "items": {
-              "$ref": "#/components/schemas/S3SourceInput"
+              "$ref": "#/components/schemas/SourceInput"
             }
           },
           "cacheLearning": {
@@ -2510,13 +2610,734 @@
             "default": true
           }
         }
+      },
+      "FilesystemSourceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id",
+          "path"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "filesystem"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Absolute directory visible to River"
+          }
+        }
+      },
+      "SourceInput": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FilesystemSourceInput"
+          },
+          {
+            "$ref": "#/components/schemas/S3SourceInput"
+          }
+        ]
+      },
+      "Throughput": {
+        "type": "object",
+        "properties": {
+          "tiles": {
+            "type": "object",
+            "properties": {
+              "totalTiles": {
+                "type": "integer",
+                "description": "Successful encoded GET tile responses produced since startup, including cache hits.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "totalEncodedBytes": {
+                "type": "integer",
+                "description": "Sum of known encoded response lengths since startup.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "unknownSizeTiles": {
+                "type": "integer",
+                "description": "Completed tiles whose encoded length was unavailable.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "windowSeconds": {
+                "type": "integer",
+                "description": "Rate denominator in seconds (60).",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "windowTiles": {
+                "type": "integer",
+                "description": "Tiles produced in the current and preceding 59 one-second buckets.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "windowEncodedBytes": {
+                "type": "integer",
+                "description": "Known encoded bytes produced in those buckets.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "tilesPerSecond": {
+                "type": "number",
+                "description": "windowTiles / 60, including idle seconds."
+              },
+              "encodedBytesPerSecond": {
+                "type": "number",
+                "description": "windowEncodedBytes / 60. Measures produced payload, before transport framing."
+              }
+            }
+          },
+          "sampledSourceReads": {
+            "type": "integer",
+            "description": "Sum of successful samples in current source profiles.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "sampledSourceBytes": {
+            "type": "integer",
+            "description": "Sum of bytes in current source profiles.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "sampledReads": {
+                  "type": "integer",
+                  "description": "Completed reads sampled by the source planner.",
+                  "minimum": 0,
+                  "format": "int64"
+                },
+                "sampledBytes": {
+                  "type": "integer",
+                  "description": "Bytes in those reads.",
+                  "minimum": 0,
+                  "format": "int64"
+                },
+                "latencyMs": {
+                  "type": "number",
+                  "description": "Smoothed observed time to headers, where available, in milliseconds.",
+                  "nullable": true
+                },
+                "effectiveBytesPerSecond": {
+                  "type": "number",
+                  "description": "Smoothed rate including whole-read latency.",
+                  "nullable": true
+                },
+                "bodyBytesPerSecond": {
+                  "type": "number",
+                  "description": "Smoothed measured body transfer rate, excluding measured header time.",
+                  "nullable": true
+                },
+                "aggregateBytesPerSecond": {
+                  "type": "number",
+                  "description": "Observed aggregate rate across overlapping transfers.",
+                  "nullable": true
+                },
+                "activeReads": {
+                  "type": "integer",
+                  "description": "Currently admitted read operations.",
+                  "minimum": 0,
+                  "format": "int64"
+                },
+                "activePreparations": {
+                  "type": "integer",
+                  "description": "Current source preparations.",
+                  "minimum": 0,
+                  "format": "int64"
+                },
+                "admissionWaits": {
+                  "type": "integer",
+                  "description": "Operations queued at least once.",
+                  "minimum": 0,
+                  "format": "int64"
+                }
+              }
+            },
+            "description": "Keyed by source profile ID. An unobserved source may be absent. Unknown rate estimates are null."
+          }
+        }
+      },
+      "CacheMetrics": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Cache identifier."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "Which work or payload is cached."
+          },
+          "storage": {
+            "type": "string",
+            "description": "RAM, persistent volume, or disabled."
+          },
+          "initialized": {
+            "type": "boolean",
+            "description": "A live occupancy sampler is registered."
+          },
+          "allocation": {
+            "type": "object",
+            "properties": {
+              "configured_bytes": {
+                "type": "integer",
+                "description": "Configured budget in bytes.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "effective_target_bytes": {
+                "type": "integer",
+                "description": "Budget assigned by the resource plan.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "explicit": {
+                "type": "boolean",
+                "description": "Operator explicitly configured this allocation."
+              },
+              "reason": {
+                "type": "string",
+                "description": "How the budget was selected."
+              }
+            }
+          },
+          "effectiveLimitBytes": {
+            "type": "integer",
+            "description": "Current limit after pressure and learning adjustments.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "occupancy": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "description": "Currently resident bytes.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "entries": {
+                "type": "integer",
+                "description": "Resident entries.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "externally_held_bytes": {
+                "type": "integer",
+                "description": "Bytes held by external references.",
+                "minimum": 0,
+                "format": "int64"
+              }
+            }
+          },
+          "hits": {
+            "type": "integer",
+            "description": "Successful lookups.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "misses": {
+            "type": "integer",
+            "description": "Unsuccessful lookups.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "evictions": {
+            "type": "integer",
+            "description": "Entries evicted.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "estimatedWorkAvoidedNanoseconds": {
+            "type": "integer",
+            "description": "Prior producer time attributed to cache hits. Nested estimates overlap.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "bytesOrWorkReused": {
+            "type": "integer",
+            "description": "Cache-specific cumulative reuse counter.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "sharedPayloadBytesEvictedCumulative": {
+            "type": "integer",
+            "description": "Cumulative shared bytes at eviction.",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "averageRetainedEntryBytes": {
+            "type": "integer",
+            "description": "Average resident bytes per entry, null for an empty cache.",
+            "minimum": 0,
+            "format": "int64",
+            "nullable": true
+          },
+          "detachedActivePayloadBytes": {
+            "type": "integer",
+            "description": "Evicted bytes still held by active work, when measurable.",
+            "minimum": 0,
+            "format": "int64",
+            "nullable": true
+          },
+          "benefitMeasurement": {
+            "type": "object",
+            "description": "Coverage and availability of reuse cost measurements."
+          },
+          "workAvoidanceCaveat": {
+            "type": "string"
+          }
+        }
+      },
+      "Caching": {
+        "type": "object",
+        "properties": {
+          "caches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CacheMetrics"
+            }
+          },
+          "learning": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "pausedByAdaptationMode": {
+                "type": "boolean"
+              },
+              "windowSeconds": {
+                "type": "integer",
+                "description": "Learning sample window.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "sampledWindows": {
+                "type": "integer",
+                "description": "Completed windows.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "learnedTargetBytes": {
+                      "type": "integer",
+                      "description": "Learned allocation.",
+                      "minimum": 0,
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "externalCache": {
+            "type": "object",
+            "properties": {
+              "configured": {
+                "type": "boolean"
+              },
+              "hits": {
+                "type": "integer",
+                "description": "Lookups served by remote cache.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "misses": {
+                "type": "integer",
+                "description": "Lookups absent from remote cache.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "fills": {
+                "type": "integer",
+                "description": "Completed fills.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "failures": {
+                "type": "integer",
+                "description": "Backend failures.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "droppedFills": {
+                "type": "integer",
+                "description": "Skipped or dropped fills.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "sentBytes": {
+                "type": "integer",
+                "description": "Bytes sent.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "receivedBytes": {
+                "type": "integer",
+                "description": "Bytes received.",
+                "minimum": 0,
+                "format": "int64"
+              },
+              "pendingFillBytes": {
+                "type": "integer",
+                "description": "Bytes waiting to be filled.",
+                "minimum": 0,
+                "format": "int64"
+              }
+            },
+            "description": "Only configured is returned if the shared cache is disabled."
+          }
+        }
+      },
+      "S3ConnectionSummary": {
+        "type": "object",
+        "description": "Connection metadata returned by both storage APIs. The legacy S3 route omits type. Credentials are never included in this summary.",
+        "required": [
+          "id",
+          "name",
+          "bucket",
+          "region",
+          "prefix",
+          "maxRetries"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "s3"
+            ]
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string",
+            "nullable": true
+          },
+          "credentialsStored": {
+            "type": "boolean"
+          },
+          "credentialsReturned": {
+            "type": "boolean"
+          },
+          "maxRetries": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error405": {
+        "description": "Method unsupported at this path. The Allow header lists supported methods.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ErrorDefault": {
+        "description": "Other server-reported failure. Inspect code, message, details and requestId.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error400": {
+        "description": "Malformed parameters or invalid setting, key, range, or source definition.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "The requested source, image, tile, or map layer is unavailable.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "JSON fields or image data could not be processed.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "The worker or configuration store could not complete the operation.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error502": {
+        "description": "The upstream storage service failed or returned an unusable response.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "A required scheduler, decoder, memory reservation or scratch resource is unavailable.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error504": {
+        "description": "The upstream source probe exceeded its deadline.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Source capacity reached or source ID conflicts with an existing connection.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "JSON request body exceeds the service body limit.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error415": {
+        "description": "Expected Content-Type: application/json.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error408": {
+        "description": "The tile request was cancelled while waiting for the renderer.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "A valid administrator bearer token is required for this operation.",
+        "headers": {
+          "X-River-Request-Id": {
+            "description": "Correlation ID for the server log.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     }
   },
   "tags": [
     {
-      "name": "Compatibility",
-      "description": "Alternative URL templates for existing tile clients, backed by the shared WMTS decoder and caches."
+      "name": "Tiles"
+    },
+    {
+      "name": "Maps"
+    },
+    {
+      "name": "Storage"
+    },
+    {
+      "name": "Settings"
+    },
+    {
+      "name": "Diagnostics"
+    },
+    {
+      "name": "Operations"
+    },
+    {
+      "name": "Catalog"
     }
   ]
 }

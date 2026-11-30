@@ -1,7 +1,6 @@
 # River deployment
 
-Read UPGRADE-FROM-M1232.md before upgrading an existing deployment. This package
-contains an exported Linux amd64 image, Compose templates, its OpenAPI schema,
+This package contains an exported Linux amd64 image, Compose templates, its OpenAPI schema,
 release record and checksums. Docker/Compose are prerequisites; Podman with
 a Compose provider is also supported by the scripts where explicitly selected.
 
@@ -12,7 +11,7 @@ Extract the ZIP and run the commands below in the extracted directory. Replace t
 ```sh
 sha256sum -c SHA256SUMS
 podman load -i river-image.tar.gz
-podman image inspect localhost/river:m1233 --format '{{.Id}}'
+podman image inspect localhost/river:m1234 --format '{{.Id}}'
 ```
 
 Match the printed image ID to BUILD-MANIFEST.json. Push the versioned image and use the manifest digest returned by your registry for the rollout. The registry manifest digest and the local image ID identify different objects.
@@ -22,13 +21,13 @@ repo=registry.example.org/imagery/river
 namespace=imagery
 deployment=river
 container=river
-podman tag localhost/river:m1233 "$repo:m1233"
-podman push --digestfile m1233.registry-digest "$repo:m1233"
+podman tag localhost/river:m1234 "$repo:m1234"
+podman push --digestfile m1234.registry-digest "$repo:m1234"
 oc -n "$namespace" rollout history "deployment/$deployment"
 # Save the current revision number and image reference for rollback.
 oc -n "$namespace" get deployment "$deployment" -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}' > previous.revision
 oc -n "$namespace" get deployment "$deployment" -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{" "}{.image}{"\n"}{end}' > previous-images.txt
-oc -n "$namespace" set image "deployment/$deployment" "$container=$repo@$(cat m1233.registry-digest)"
+oc -n "$namespace" set image "deployment/$deployment" "$container=$repo@$(cat m1234.registry-digest)"
 oc -n "$namespace" rollout status "deployment/$deployment"
 ```
 
@@ -36,7 +35,7 @@ For a GitOps-managed installation, set that same image digest in the existing wo
 
 OpenJPEG and native Grok can decode compatible S3 inputs directly from process memory, including whole-object fallback within the configured budget. These paths work without a custom `/dev/shm` mount. A file-only path that creates named scratch files still needs writable tmpfs in RAM-only mode. An existing memory-backed mount can stay in place. Both process memory and tmpfs use count toward the pod limit. Inspect `/api/diagnostics/resources` for the effective storage mode and budget.
 
-Verify `/health`, version `m1233` at `/openapi.json`, and RAM-only storage at `/api/diagnostics/resources`. Request a known WMTS tile through your existing route. To read the expanded diagnostics, use the existing debug setting or set `RIVER_LOG_LEVEL=debug` in the workload configuration. A timed WMTS request can then be diagnosed from the pod logs alone.
+Verify `/health`, version `m1234` at `/openapi.json`, and RAM-only storage at `/api/diagnostics/resources`. Request a known WMTS tile through your existing route. To read the expanded diagnostics, use the existing debug setting or set `RIVER_LOG_LEVEL=debug` in the workload configuration. A timed WMTS request can then be diagnosed from the pod logs alone.
 
 For a directly managed Deployment with the recorded revision still available, roll back using the command below. For a GitOps deployment, revert the workload image digest in the tracked manifest and sync it.
 
@@ -52,7 +51,9 @@ private administrator token, and run `sh start.sh` or `./start.ps1`. The default
 API is http://localhost:8080 and Swagger is at `/docs/`. Configure sources through
 ENV or the API. No source listing or registration is required.
 
-ENV sources use one-based numbering: `RIVER_S3_SOURCE_COUNT=1`, then
+For mounted content, register the container-visible directory through the named source API or environment variables. [Named source settings](SETTINGS.md#named-sources)
+
+Legacy S3 ENV sources use one-based numbering: `RIVER_S3_SOURCE_COUNT=1`, then
 `RIVER_S3_SOURCE_1_ID`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`,
 and optional `_ENDPOINT`, `_PREFIX`, `_ALLOW_HTTP`, `_VIRTUAL_HOSTED_STYLE` and
 `_SESSION_TOKEN`. Set `RIVER_ENABLED_DRIVERS=openjpeg,jp2grok,openhtj2k,nvjpeg2000`
@@ -74,7 +75,7 @@ with `RIVER_TLS_PROTOCOLS=http/1.1,h2,h3`; `RIVER_TLS_BIND` sets the TLS listene
 Consult the bundled OpenAPI configuration schema for exact protocol/TLS settings.
 An empty certificates directory does not enable TLS.
 
-The m1233 bundle assigns one digest to all three channels. Its release record documents that the release benchmark suite was skipped for this packaging-only release.
+The m1234 bundle contains the versioned image. See QUALIFICATION.json for the checks performed on that image.
 
 On SELinux hosts, authorize bind mounts using shared `:z` labels (for example
 `./certificates:/run/river-tls:ro,z`) or the equivalent platform policy. Keep private

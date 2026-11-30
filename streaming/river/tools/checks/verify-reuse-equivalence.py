@@ -10,7 +10,7 @@ module.WS=module.WS.replace('const cfg =',"const {createHash}=process.getBuiltin
 module.WS="(async()=>{\n"+module.WS+"\n})().catch(error=>{console.error(error);process.exit(1);});"
 payloads={}
 for label,api in [('old',a.old_api),('new',a.new_api)]:
-    assert json.load(urlopen(api+'/api/settings/encoding'))['webpMethod']==0
+    assert json.load(urlopen(api+'/api/settings?section=encoding'))['webpMethod']==0
     path=root/'target/benchmarks'/f'{a.report_prefix}-{label}.json'
     sys.argv=['benchmark','--api',api,'--driver','jp2grok','--objects','large','--progressive-patches','--repeat-runs','1','--range-latency-ms',str(a.range_latency_ms),'--output',str(path)]
     assert module.main()==0

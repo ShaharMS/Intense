@@ -30,7 +30,7 @@ for version in ['baseline','candidate']:
  container=getattr(a,version+'_container');assert container.startswith('river-goal-')
  cfg=json.loads(subprocess.check_output(['docker','inspect',container]))[0]
  versions[version]=dict(container=container,api=getattr(a,version+'_api'),imageId=cfg['Image'],environmentSha256=h.sha(json.dumps(sorted(cfg['Config']['Env'])).encode()),resources={k:cfg['HostConfig'].get(k) for k in ['Memory','NanoCpus','CpuQuota','CpuPeriod','CpusetCpus']})
- original_policies[version]=json.loads(h.http(versions[version]['api']+'/api/settings/read-policy'))['settings']
+ original_policies[version]=json.loads(h.http(versions[version]['api']+'/api/settings?section=read-policy'))['settings']
 assert versions['baseline']['imageId']==subprocess.check_output(['docker','image','inspect','river:stable','--format','{{.Id}}'],text=True).strip()
 assert versions['baseline']['environmentSha256']==versions['candidate']['environmentSha256']
 assert versions['baseline']['resources']==versions['candidate']['resources']
@@ -49,7 +49,7 @@ try:
     try:h.http(api+'/api/drivers');break
     except OSError:time.sleep(.1)
    else:raise RuntimeError('API did not become ready')
-   policy=dict(original_policies[version],**report['settings']);h.http(api+'/api/settings/read-policy',policy,'PUT')
+   policy=dict(original_policies[version],**report['settings']);h.http(api+'/api/settings?section=read-policy',policy,'PUT')
    sid='prefix-learning-'+uuid.uuid4().hex;endpoint=a.origin+'/'+sid
    h.http(api+'/api/s3/sources',dict(id=sid,name=sid,bucket='fixture',region='us-east-1',endpoint=endpoint,accessKeyId='fixture',secretAccessKey='fixture',allowHttp=True),'POST')
    try:
@@ -60,12 +60,12 @@ try:
      else:
       for key in w['metadataWarmupKeys']:h.http(api+'/api/s3/sources/'+sid+'/assets',dict(key=key+'.jp2'),'POST')
     training_ms=(time.perf_counter()-started)*1000;before=wire(sid)
-    trained=json.loads(h.http(api+'/api/settings/read-policy'))['sources'].get(sid)
+    trained=json.loads(h.http(api+'/api/settings?section=read-policy'))['sources'].get(sid)
     target=url(api,endpoint,w['case']['name']);started=time.perf_counter();body,headers=h.http(target,include_headers=True);elapsed=(time.perf_counter()-started)*1000
     cold_wire=wire(sid);pixels(body)
     started=time.perf_counter();assert h.http(target)==body;repeat_ms=(time.perf_counter()-started)*1000
     keepalive=h.keepalive_repeat(target,body);assert wire(sid)==cold_wire,'Exact repeat performed source IO'
-    observation=json.loads(h.http(api+'/api/settings/read-policy'))['sources'].get(sid)
+    observation=json.loads(h.http(api+'/api/settings?section=read-policy'))['sources'].get(sid)
     origin_pressure=json.loads(h.http(a.origin_control+'/__stats/'+sid)).get('pressure')
     row=dict(version=version,trial=trial,coldMs=elapsed,repeatMs=repeat_ms,repeatKeepAlive=keepalive,trainingMs=training_ms,trainingWire=before,targetWire=delta(cold_wire,before),totalWire=cold_wire,sourceBeforeTarget=trained,sourceAfterTarget=observation,pixelsExact=True,repeatIoZero=True,headers={k:v for k,v in headers.items() if k.lower().startswith('x-river-')})
     row['originPressure']=origin_pressure
@@ -77,7 +77,7 @@ except Exception as error:
  report['failure']=str(error)
  raise
 finally:
- for version,v in versions.items():h.http(v['api']+'/api/settings/read-policy',original_policies[version],'PUT')
+ for version,v in versions.items():h.http(v['api']+'/api/settings?section=read-policy',original_policies[version],'PUT')
  report['originNetworkEnd']=json.loads(h.http(a.origin_control+'/__netstat'));report['originNetworkDelta']={k:report['originNetworkEnd'][k]-origin['networkCounters'][k] for k in report['originNetworkEnd']}
  healthy=report['originNetworkDelta']['ListenDrops']==0 and report['originNetworkDelta']['ListenOverflows']==0
  if not healthy:report['passed']=False;report['failure']='Origin dropped connections; reject timings'

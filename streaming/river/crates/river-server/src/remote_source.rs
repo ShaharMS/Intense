@@ -792,6 +792,10 @@ impl RemoteSource {
     }
 
     pub fn open_file(path: &std::path::Path, runtime: tokio::runtime::Handle, cache: Arc<RangeCache>) -> Result<(Arc<Self>, ReadStats)> {
+        Self::open_named_file(path, None, runtime, cache)
+    }
+
+    pub fn open_named_file(path: &std::path::Path, source_id: Option<String>, runtime: tokio::runtime::Handle, cache: Arc<RangeCache>) -> Result<(Arc<Self>, ReadStats)> {
         use sha2::{Digest, Sha256};
         let absolute = std::fs::canonicalize(path).context("local image is unavailable")?;
         let store: Arc<dyn ObjectStore> = Arc::new(object_store::local::LocalFileSystem::new_with_prefix(
@@ -799,8 +803,8 @@ impl RemoteSource {
         let location = Path::from(absolute.file_name().and_then(|name| name.to_str()).context("local image name is not Unicode")?);
         let meta = runtime.block_on(store.head(&location))?;
         let identity = format!("local-header-{}",hex::encode(Sha256::digest(serde_json::to_vec(
-            &(&absolute,&meta.e_tag,meta.size,meta.last_modified))?)));
-        let (source, stats) = Self::open_reader(format!("file:{}",hex::encode(Sha256::digest(absolute.parent().unwrap().to_string_lossy().as_bytes()))),identity,store,location,meta,runtime,cache,None,Some(absolute))?;
+            &(&source_id,&absolute,&meta.e_tag,meta.size,meta.last_modified))?)));
+        let (source, stats) = Self::open_reader(source_id.unwrap_or_else(||format!("file:{}",hex::encode(Sha256::digest(absolute.parent().unwrap().to_string_lossy().as_bytes())))),identity,store,location,meta,runtime,cache,None,Some(absolute))?;
         Ok((source,stats))
     }
 

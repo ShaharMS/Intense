@@ -1,0 +1,21 @@
+{
+  "version": "m1234",
+  "platform": "linux/amd64",
+  "imageId": "sha256:c85f1cef143ba238c540e43c9a10dfe062cd8bd6abd55839e2b765fc1c390e03",
+  "sourceManifestSha256": "d5e0b7cfcf29c20ea28dfc352b14249599d67e10d9746cc441ce37ec16d60c8a",
+  "qualifiedForRelease": false,
+  "releaseTests": "skipped",
+  "reason": "Versioned deployment package. Full release performance benchmarks and GPU hardware qualification were not run.",
+  "workspaceTests": {
+    "passed": 338,
+    "ignored": 16,
+    "diskCacheConfigured": true
+  },
+  "imageChecks": [
+    "startup and health with bundle defaults",
+    "OpenAPI version, Swagger and settings",
+    "exact legacy J2K/J2C tile pixels",
+    "matching raw JHC/raw JPH and boxed JPH tile pixels",
+    "named filesystem and S3 tile pixels, map tiles, admin checks, throughput and cache diagnostics, source persistence across restart"
+  ]
+}

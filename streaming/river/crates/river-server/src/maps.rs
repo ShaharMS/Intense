@@ -38,25 +38,35 @@ struct Layer {
 
 #[derive(Default, Deserialize, Serialize)]
 pub(super) struct Catalog {
+    #[serde(skip)]
+    source_id: String,
     layers: BTreeMap<String, Layer>,
 }
 
 impl Catalog {
     pub(super) fn load() -> anyhow::Result<Self> {
         let configured = std::env::var_os("RIVER_MAP_CATALOG");
-        let path = configured.as_ref().map(PathBuf::from).unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("RIVER_CORPUS_ROOT").unwrap_or_else(|| "corpus".into()))
-                .join("maps/catalog.json")
-        });
-        let data = match fs::read(&path) {
-            Ok(data) => data,
-            Err(error) if configured.is_none() && error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self::default());
-            }
-            Err(error) => return Err(error).with_context(|| format!("Reading {}", path.display())),
+        let source_id = match std::env::var("RIVER_MAP_SOURCE") {
+            Ok(id) => id,
+            Err(_) if configured.is_none() => return Ok(Self::default()),
+            Err(_) => anyhow::bail!("RIVER_MAP_CATALOG requires RIVER_MAP_SOURCE"),
         };
-        let catalog: Self =
-            serde_json::from_slice(&data).with_context(|| format!("Parsing {}", path.display()))?;
+        let path = match configured.as_ref() {
+            Some(path) => PathBuf::from(path),
+            None => {
+                let settings = configuration::snapshot()?;
+                let root = settings.sources.iter().find_map(|source| match source {
+                    SourceInput::Filesystem(s) if s.id == source_id => Some(&s.path), _ => None,
+                }).context("RIVER_MAP_SOURCE needs a registered filesystem source or an explicit catalog")?;
+                root.join("maps/catalog.json")
+            }
+        };
+        let data = match fs::read(&path) {
+            Err(error) if configured.is_none() && error.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            result => result.with_context(|| format!("Reading {}", path.display()))?,
+        };
+        let mut catalog: Self = serde_json::from_slice(&data).with_context(|| format!("Parsing {}", path.display()))?;
+        catalog.source_id = source_id;
         for (id, layer) in &catalog.layers {
             anyhow::ensure!(
                 !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
@@ -136,7 +146,7 @@ pub(super) async fn tile(
     let Some(key) = layer.chunks.get(&format!("{}/{}", x / size, y / size)) else {
         return empty_tile();
     };
-    let query = compatibility::TileQuery::map_tile(key, TILE_EDGE, layer.min_zoom, layer.max_zoom);
+    let query = compatibility::TileQuery::map_tile(&format!("source://{}/{key}",state.map_catalog.source_id), TILE_EDGE, layer.min_zoom, layer.max_zoom);
     let response = compatibility::tile(
         State(state),
         Path((z, x % size, y % size, "tile.png".into())),

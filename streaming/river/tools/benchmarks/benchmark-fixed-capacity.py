@@ -39,7 +39,7 @@ for v in versions.values():
  v['imageId']=inspections[v['container']]['Image']
  v['environmentSha256']=h.sha(json.dumps(sorted(inspections[v['container']]['Config']['Env'])).encode())
  v['effectiveSizing']=h.effective_sizing(v['container'])
- v['readPolicy']=json.loads(h.http(v['api']+'/api/settings/read-policy'))['settings']
+ v['readPolicy']=json.loads(h.http(v['api']+'/api/settings?section=read-policy'))['settings']
 configuration_changes=[]
 if a.decode_concurrency_control:
  assert not a.same_image_control and a.shared_placement
@@ -98,8 +98,8 @@ try:
     try:h.http(v['api']+'/api/drivers');break
     except OSError:time.sleep(.1)
    else:raise RuntimeError('Readiness timeout')
-   if a.shared_placement:h.http(v['api']+'/api/settings/read-policy',v['readPolicy'],'PUT')
-   actual_policy=json.loads(h.http(v['api']+'/api/settings/read-policy'))['settings']
+   if a.shared_placement:h.http(v['api']+'/api/settings?section=read-policy',v['readPolicy'],'PUT')
+   actual_policy=json.loads(h.http(v['api']+'/api/settings?section=read-policy'))['settings']
    assert actual_policy==v['readPolicy'],'Runtime read policy changed or was lost when recreating the placement slot'
    sources=[]
    try:
@@ -121,7 +121,7 @@ try:
       assert repeat==job['body'] and source_wire(job['sid'])==wire
       jobs.append(dict(sourceId=job['sid'],coldMs=job['coldMs'],repeatMs=warm,wire=wire,pixelsExact=True,repeatIoZero=True,responseTimingHeaders=job['responseTimingHeaders']))
     if a.capture_transports:
-     observations=json.loads(h.http(v['api']+'/api/settings/read-policy'))['sources']
+     observations=json.loads(h.http(v['api']+'/api/settings?section=read-policy'))['sources']
      for job in jobs:
       current=observations.get(job['sourceId'],{});job['nativeSerialRequests']=current.get('nativeSerialRequests');job['sdkSerialReads']=current.get('sdkSerialReads')
     peak=int(subprocess.check_output(['docker','exec',v['container'],'cat','/sys/fs/cgroup/memory.peak'],text=True))

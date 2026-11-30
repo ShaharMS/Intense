@@ -31,7 +31,7 @@ try:
  url=a.api+f'/streamer/v1/{case["z"]}/{case["x"]}/{case["y"]}/tile.png?'+urllib.parse.urlencode(q)
  body,headers=http(url);image=Image.open(io.BytesIO(body)).convert('RGB');gold=Image.open(gold_path).convert('RGB')
  assert image.size==gold.size and image.tobytes()==gold.tobytes()
- origin=js(stats_url);trace=js(a.api+'/api/diagnostics/source-reads');policy=js(a.api+'/api/settings/read-policy')
+ origin=js(stats_url);trace=js(a.api+'/api/diagnostics/source-reads');policy=js(a.api+'/api/settings?section=read-policy')
  assert not trace['summary']['partial'] and trace['summary']['physicalAttempts']==origin['wire']['gets']
  repeated,_=http(url);assert repeated==body and js(stats_url)['wire']==origin['wire']
  report.update(passed=True,pixelsExact=True,repeatIoZero=True,headers=headers,origin=origin,sourceTrace=trace,settings=policy['settings'],observations=policy['sources'][sid])

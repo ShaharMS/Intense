@@ -69,21 +69,19 @@ services:
  (folder/'compose.yaml').write_text(compose)
  (folder/'compose.cache.yaml').write_text('services:\n  replica-1:\n    volumes:\n      - river-cache:/var/lib/river/s3-cache\nvolumes:\n  river-cache: {}\n')
  (folder/'compose.gpu.yaml').write_text('services:\n  replica-1:\n    gpus: all\n    environment:\n      RIVER_ENABLE_NVIDIA: "true"\n')
- (folder/'.env.example').write_text('RIVER_CONFIG_MODE=json\nRIVER_CONFIGURATION_FILE=/var/lib/river/config/configuration.json\nRIVER_AUTO_ADAPTATION_MODE=liberal\nRIVER_CACHE_LEARNING=true\nRIVER_ENABLE_NVIDIA=auto\nRIVER_ADMIN_TOKEN=\nRIVER_S3_CACHE_ROOT=/var/lib/river/s3-cache\n')
+ (folder/'.env.example').write_text('RIVER_SOURCE_COUNT=1\nRIVER_SOURCE_1_ID=local-files\nRIVER_SOURCE_1_TYPE=filesystem\nRIVER_SOURCE_1_PATH=/opt/river/corpus\nRIVER_MAP_SOURCE=local-files\nRIVER_CONFIG_MODE=json\nRIVER_CONFIGURATION_FILE=/var/lib/river/config/configuration.json\nRIVER_AUTO_ADAPTATION_MODE=liberal\nRIVER_CACHE_LEARNING=true\nRIVER_ENABLE_NVIDIA=auto\nRIVER_ADMIN_TOKEN=\nRIVER_S3_CACHE_ROOT=/var/lib/river/s3-cache\n')
  (folder/'start.sh').write_text('#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\nengine=${RIVER_CONTAINER_ENGINE:-docker}\n[ -f .env ] || cp .env.example .env\nmkdir -p config corpus certificates\n"$engine" load -i river-image.tar.gz\n"$engine" compose -p river -f compose.yaml up -d\n')
  (folder/'start.ps1').write_text('$ErrorActionPreference="Stop"\nSet-Location $PSScriptRoot\nif (!(Test-Path .env)) {Copy-Item .env.example .env}\nNew-Item -ItemType Directory -Force config,corpus,certificates | Out-Null\ndocker load -i river-image.tar.gz\nif ($LASTEXITCODE) {throw "Image load failed"}\ndocker compose -p river -f compose.yaml up -d\nif ($LASTEXITCODE) {throw "Deployment failed"}\n')
- for guide in sorted((ROOT/'docs').glob('UPGRADE-FROM-*.md')):
-  shutil.copyfile(guide,folder/guide.name)
- for name in ['CACHE-GUIDE.md','DEPLOYMENT.md','SETTINGS.md']:
+ for name in ['CACHE-GUIDE.md','DEPLOYMENT.md','SETTINGS.md','TILES.md']:
   shutil.copyfile(ROOT/'docs'/name,folder/name)
- shutil.copyfile(ROOT/'deploy/portable/agent-handoff/AGENTS.md',folder/'AGENTS.md')
+ shutil.copyfile(ROOT/'deploy/BUNDLE-INSTRUCTIONS.md',folder/'AGENTS.md')
  shutil.copyfile(source_manifest.parent/'source/deploy/openapi.json',folder/'openapi.json')
  shutil.copyfile(a.evidence,folder/'QUALIFICATION.json')
  if not a.package_only:
   comparison=a.comparison or ROOT/'target/benchmarks/comparison.html'
   if not comparison.exists():raise RuntimeError('Completed before/after comparison report is required')
   shutil.copyfile(comparison,folder/'COMPARISON.html')
- (folder/'BUILD-MANIFEST.json').write_text(json.dumps({'version':a.version,'image':deployment_image,'imageId':image_id,'exportedTags':tags,'archiveSha256':digest(image),'channels':['stable','lts','latest'],'includes':['API','Swagger','CPU codecs','optional NVIDIA codecs']},indent=2)+'\n')
+ (folder/'BUILD-MANIFEST.json').write_text(json.dumps({'version':a.version,'image':deployment_image,'imageId':image_id,'exportedTags':tags,'archiveSha256':digest(image),'channels':['stable','lts','latest'] if a.channel_tags else [],'includes':['API','Swagger','CPU codecs','optional NVIDIA codecs']},indent=2)+'\n')
  (folder/'SHA256SUMS').write_text(''.join(digest(f)+'  '+f.name+'\n' for f in sorted(folder.iterdir()) if f.is_file()))
  archive=ROOT/'target/dist'/('river-deploy-'+a.version+'.zip');archive.parent.mkdir(parents=True,exist_ok=True)
  with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_STORED) as z:

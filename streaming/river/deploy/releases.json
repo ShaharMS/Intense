@@ -31,5 +31,15 @@
     "Synthetic CPU workload. OpenShift cluster, GPU hardware and production network not exercised."
   ],
   "status": "packaged locally; health and API version checked; release benchmarks skipped",
-  "promotedAt": "2026-11-23T15:39:41.729338+00:00"
+  "promotedAt": "2026-11-23T15:39:41.729338+00:00",
+  "versionedPackage": {
+    "version": "m1234",
+    "tag": "river-m1234",
+    "imageId": "sha256:c85f1cef143ba238c540e43c9a10dfe062cd8bd6abd55839e2b765fc1c390e03",
+    "qualification": "evidence/releases/m1234/qualification.json",
+    "frozenSourceManifest": "evidence/releases/m1234/source-manifest.json",
+    "bundle": "target/dist/river-deploy-m1234.zip",
+    "sha256": "4e201049829d7ad06b7f4376ba578f8e8cfe642e95b7a3560d4f789e7d4cc832",
+    "bytes": 92310546
+  }
 }

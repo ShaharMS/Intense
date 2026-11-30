@@ -60,7 +60,7 @@ try:
         reference=(a.manifest.parent/c['reference']).read_bytes();assert h.sha(reference)==c['referenceSha256'];actual_pixels=Image.open(io.BytesIO(body)).convert('RGB');ref=Image.open(io.BytesIO(reference)).convert('RGB');assert actual_pixels.size==ref.size and actual_pixels.tobytes()==ref.tobytes()
         assert h.http(url)==body and wire()==before
         after=json.loads(h.http(a.api+'/api/diagnostics/source-reads'));assert len(after['events'])==len(events)
-        policy=json.loads(h.http(a.api+'/api/settings/read-policy'))
+        policy=json.loads(h.http(a.api+'/api/settings?section=read-policy'))
         row=dict(case=c['name'],coldMs=elapsed,wire=before['wire'],groups=groups,serverSummary=summary,events=events,originRanges=ranges,pixelsExact=True,repeatSourceIoZero=True,traceMatchesWire=True,serialTransport=policy['settings']['serialTransport'],sdkWireAttempts=len(attempts),nativeWireAttempts=sum(e['physicalAttempts'] for e in native),sourceObservation=policy['sources'].get(sid));rows.append(row);print(json.dumps({k:v for k,v in row.items() if k not in ('events','originRanges')}),flush=True)
     finally:h.http(a.api+'/api/s3/sources/'+sid,method='DELETE')
  report['passed']=True

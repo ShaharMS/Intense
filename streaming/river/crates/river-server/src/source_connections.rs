@@ -1,5 +1,5 @@
 //! Explicit private configuration storage, separate from disposable caches.
-use super::{AppState, S3Source, source_from_input};
+use super::{Connection, SourceInput};
 use anyhow::{Result, ensure};
 use std::collections::HashMap;
 use object_store::client::{ClientOptions,HttpClient,HttpConnector,ReqwestConnector,HttpService,HttpRequest,HttpResponse,HttpError};
@@ -40,16 +40,27 @@ pub(super) fn transport(allow_http:bool)->Result<(ClientOptions,SharedTransport)
     Ok((options,SharedTransport {client,profile}))
 }
 
-pub(super) fn save(sources:&HashMap<String,S3Source>)->Result<()> {
-    let mut values=sources.values().map(|s|s.connection.clone()).collect::<Vec<_>>();values.sort_by(|a,b|a.id.cmp(&b.id));
-    // Preserve in-memory-only source configuration for unconfigured development servers.
-    if !crate::configuration::env_only() && std::env::var_os("RIVER_CONFIGURATION_FILE").is_none() && std::env::var_os("RIVER_S3_CONNECTIONS_FILE").is_none() {return Ok(());}
-    crate::configuration::update(|d|{d.sources=values;Ok(())})?;Ok(())
+pub(super) fn inputs(sources: &HashMap<String, Connection>) -> Vec<SourceInput> {
+    let mut values: Vec<_> = sources.values().map(Connection::input).collect();
+    values.sort_by(|a, b| a.id().cmp(b.id()));
+    values
 }
-pub(super) async fn restore(state:&AppState)->Result<()> {
-    let values=crate::configuration::snapshot()?.sources;let mut restored=HashMap::new();
-    for value in values {let source=source_from_input(&value)?;ensure!(restored.insert(source.id.clone(),source).is_none(),"Duplicate S3 connection");}
-    *state.s3_sources.write().await=restored;Ok(())
+
+pub(super) fn save(id: &str, replacement: Option<&Connection>) -> Result<()> {
+    crate::configuration::update(|d| {
+        d.sources.retain(|source| source.id() != id);
+        if let Some(source) = replacement { d.sources.push(source.input()); }
+        Ok(())
+    })?;
+    Ok(())
+}
+
+pub(super) fn build(values: &[SourceInput]) -> Result<HashMap<String, Connection>> {
+    let mut restored = HashMap::new();
+    for value in values {
+        ensure!(restored.insert(value.id().to_owned(), Connection::build(value)?).is_none(), "Duplicate source ID");
+    }
+    Ok(restored)
 }
 
 #[cfg(test)]

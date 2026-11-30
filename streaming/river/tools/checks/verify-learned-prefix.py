@@ -15,8 +15,8 @@ spec=importlib.util.spec_from_file_location('fixed',(Path(__file__).resolve().pa
 h=importlib.util.module_from_spec(spec);spec.loader.exec_module(h)
 w=json.loads(a.workload.read_text());reference=Image.open(a.workload.parent/w['referenceFile']).convert('RGB')
 assert hashlib.sha256((a.workload.parent/w['referenceFile']).read_bytes()).hexdigest()==w['case']['referenceSha256']
-saved=json.loads(h.http(a.api+'/api/settings/read-policy'))['settings']
-h.http(a.api+'/api/settings/read-policy',dict(saved,mode='adaptive',minimumSamples=8,maxOverfetchRatio=4,maxSourceRequests=2),'PUT')
+saved=json.loads(h.http(a.api+'/api/settings?section=read-policy'))['settings']
+h.http(a.api+'/api/settings?section=read-policy',dict(saved,mode='adaptive',minimumSamples=8,maxOverfetchRatio=4,maxSourceRequests=2),'PUT')
 report=dict(passed=False,imageId=cfg['Image'],explicitContextRequestCap=64,sourceConcurrencyCap=2,zeroCacheRequired=a.require_zero_cache,origin=json.loads(h.http(a.origin_control+'/__manifest')),rows=[])
 def url(endpoint,name,driver):
  c=w['case'];return a.api+f"/streamer/v1/{c['z']}/0/0/tile.png?"+urlencode(dict(image=endpoint+'/fixture/'+name+'.jp2',driver=driver,edge='crop',tileSize=c['tileSize'],maxZoom=c['maxZoom'],minZoom=0,tilePixelRatio=1))
@@ -35,7 +35,7 @@ try:
    if 'pressure' in after:assert after['pressure']['peak']<=2 and after['pressure']['active']==0
    else:assert a.allow_no_pressure,'Independent pressure counters required'
    assert 'multipart-prefix-ranges' in headers['x-river-decoder-route'],'Strict cap incorrectly forced compatibility fallback'
-   obs=json.loads(h.http(a.api+'/api/settings/read-policy'))['sources'][sid]
+   obs=json.loads(h.http(a.api+'/api/settings?section=read-policy'))['sources'][sid]
    assert obs['lastDecision']['applied'];assert obs['lastDecision']['plannedRequests']<=64
    assert h.http(target)==body
    assert json.loads(h.http(a.origin_control+'/__stats/'+sid))==after,'Repeat performed source IO'
@@ -43,5 +43,5 @@ try:
   finally:h.http(a.api+'/api/s3/sources/'+sid,method='DELETE')
  report['passed']=True
 finally:
- h.http(a.api+'/api/settings/read-policy',saved,'PUT');a.output.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+ h.http(a.api+'/api/settings?section=read-policy',saved,'PUT');a.output.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(report,indent=2))

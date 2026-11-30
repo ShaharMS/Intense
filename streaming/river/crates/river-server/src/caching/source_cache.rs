@@ -8,14 +8,12 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::UNIX_EPOCH,
 };
 use tracing::instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 pub struct SourceCache {
     root: PathBuf,
-    input_root: PathBuf,
     limit: u64,
     state: Mutex<State>,
     pending: Mutex<HashSet<PathBuf>>,
@@ -50,30 +48,29 @@ fn hex_digest(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|c| c.is_ascii_hexdigit())
 }
 
+fn file_key(path: &Path, metadata: &fs::Metadata) -> Result<String> {
+    #[cfg(unix)]
+    let inode = std::os::unix::fs::MetadataExt::ino(metadata);
+    #[cfg(not(unix))]
+    let inode = ();
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(&(path, inode, metadata.len(), metadata.modified()?))?)))
+}
+
 impl SourceCache {
     pub fn from_env() -> Result<Option<Self>> {
         if !crate::storage_mode::disk_cache_enabled() { return Ok(None); }
         let Some(root) = std::env::var_os("RIVER_LOCAL_SOURCE_CACHE_ROOT") else {
             return Ok(None);
         };
-        let input_root = PathBuf::from(
-            std::env::var_os("RIVER_CORPUS_ROOT")
-                .unwrap_or_else(|| "corpus".into()),
-        )
-        .canonicalize()?;
         let limit = std::env::var("RIVER_LOCAL_SOURCE_CACHE_BYTES")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(2 * 1024 * 1024 * 1024);
-        Self::new(PathBuf::from(root), input_root, limit).map(Some)
+        Self::new(PathBuf::from(root), limit).map(Some)
     }
-    fn new(root: PathBuf, input_root: PathBuf, limit: u64) -> Result<Self> {
+    fn new(root: PathBuf, limit: u64) -> Result<Self> {
         fs::create_dir_all(&root)?;
         let root = root.canonicalize()?;
-        ensure!(
-            !root.starts_with(&input_root) && !input_root.starts_with(&root),
-            "source cache must be separate from the original corpus"
-        );
         let mut files = HashMap::new();
         for entry in fs::read_dir(&root)? {
             let entry = entry?;
@@ -107,7 +104,6 @@ impl SourceCache {
         }
         Ok(Self {
             root,
-            input_root,
             limit,
             state: Mutex::new(State {
                 files,
@@ -122,17 +118,14 @@ impl SourceCache {
     #[instrument(name = "river.source.cache.acquire", skip(self, source), fields(cache_hit = tracing::field::Empty))]
     pub fn ready(&self, source: &Path) -> Result<(Option<Arc<CachedFile>>, bool)> {
         let source = source.canonicalize()?;
-        if !source.starts_with(&self.input_root) {
+        if source.starts_with(&self.root) {
             return Ok((None, false));
         }
         let metadata = fs::metadata(&source)?;
         if metadata.len() > self.limit {
             return Ok((None, false));
         }
-        let modified = metadata.modified()?.duration_since(UNIX_EPOCH)?.as_nanos();
-        let key = hex::encode(Sha256::digest(
-            format!("{}:{}:{modified}", source.display(), metadata.len()).as_bytes(),
-        ));
+        let key = file_key(&source, &metadata)?;
         let mut state = self
             .state
             .lock()
@@ -178,7 +171,7 @@ impl SourceCache {
     pub fn get(&self, source: &Path) -> Result<Option<Arc<CachedFile>>> {
         if !crate::storage_mode::disk_cache_enabled() || crate::adaptation::conserve_disk() { return Ok(None); }
         let source = source.canonicalize()?;
-        if !source.starts_with(&self.input_root) {
+        if source.starts_with(&self.root) {
             return Ok(None);
         }
         let metadata = fs::metadata(&source)?;
@@ -187,10 +180,7 @@ impl SourceCache {
         if bytes > self.limit {
             return Ok(None);
         }
-        let modified = metadata.modified()?.duration_since(UNIX_EPOCH)?.as_nanos();
-        let key = hex::encode(Sha256::digest(
-            format!("{}:{bytes}:{modified}", source.display()).as_bytes(),
-        ));
+        let key = file_key(&source, &metadata)?;
         let mut state = self
             .state
             .lock()
@@ -254,7 +244,7 @@ impl SourceCache {
         let digest = hex::encode(hash.finalize());
         let after = fs::metadata(&source)?;
         ensure!(
-            after.len() == bytes && after.modified()? == metadata.modified()?,
+            file_key(&source, &after)? == key,
             "source changed while staging"
         );
         ensure!(
@@ -304,7 +294,6 @@ mod tests {
         fs::write(&b, b"other")?;
         let cache = Arc::new(SourceCache::new(
             output.path().to_path_buf(),
-            input.path().canonicalize()?,
             20,
         )?);
         let file = cache.get(&a)?.unwrap();
@@ -338,7 +327,7 @@ mod tests {
         let output = tempfile::tempdir()?;
         fs::write(input.path().join("a.jp2"), b"first")?;
         fs::write(input.path().join("b.jp2"), b"other")?;
-        let cache = SourceCache::new(output.path().to_path_buf(), input.path().canonicalize()?, 5)?;
+        let cache = SourceCache::new(output.path().to_path_buf(), 5)?;
         let first = cache.get(&input.path().join("a.jp2"))?.unwrap();
         assert_eq!(fs::read(&first.path)?, b"first");
         assert!(cache.get(&input.path().join("b.jp2"))?.is_none());
@@ -358,7 +347,6 @@ mod tests {
         fs::write(&source, b"first")?;
         let cache = SourceCache::new(
             output.path().to_path_buf(),
-            input.path().canonicalize()?,
             20,
         )?;
         let path = cache.get(&source)?.unwrap().path.clone();
@@ -366,7 +354,6 @@ mod tests {
         fs::write(&path, b"wrong")?;
         let cache = SourceCache::new(
             output.path().to_path_buf(),
-            input.path().canonicalize()?,
             20,
         )?;
         assert!(cache.get(&source).is_err());

@@ -1,20 +1,15 @@
 # Streamer compatibility contract
 
-The shared River compatibility implementation serves PNG and WebP from original
-image URLs belonging to exactly one connected S3 source. Clients do not need
-asset registration, River manifest IDs, geometry injection or bucket scans.
-A source must already be configured on the selected River instance. Merely
-supplying an arbitrary HTTP URL does not authorize River to fetch it.
+River groups tile-info, compatibility tiles and WMTS under **Tiles** in Swagger.
 
-Use these two endpoints from the same River deployment:
+- `GET /api/tiles/{image}` returns pixel bounds, zoom limits and the versioned asset ID.
+- `GET /streamer/v1/{z}/{x}/{y}/tile.png?image=…` serves a compatibility tile.
+- `GET /wmts` serves capabilities and WMTS tiles on the native grid.
 
-- `GET /api/tiles/{percent-encoded-original-image-URL}`
-- `GET /streamer/v1/{z}/{x}/{y}/tile.png?image={percent-encoded-original-image-URL}&edge=transparent`
-
-The tile suffix may be `tile.webp`. Encode the complete original URL as one
-path segment or one query value, including any existing percent signs, plus,
-ampersand and query delimiters. River decodes the outer URL encoding once;
-object-key escapes remain part of the original URL until source resolution.
+Use a named locator such as `source://imagery/region/image.jp2`, or an S3 or
+HTTP object URL belonging to a configured S3 source. Encode the whole locator
+as one path segment or query value. The compatibility route supports PNG,
+WebP, AVIF and JXL according to the available encoders.
 
 Tile-info returns `bounds:[0,height,width,0]`, `minzoom:0` and `maxzoom:N`.
 The default compatibility pyramid uses tiles of256pixels at pixel ratio1,

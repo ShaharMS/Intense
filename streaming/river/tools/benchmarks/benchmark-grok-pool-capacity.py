@@ -2,6 +2,7 @@
 
 Frozen bytes/references are reused via read-only aliases; no files are rewritten.
 """
+import os
 import argparse,concurrent.futures,hashlib,io,json,statistics,subprocess,threading,time,urllib.error,urllib.parse,urllib.request,uuid
 from pathlib import Path
 from PIL import Image
@@ -23,7 +24,7 @@ resources=['NanoCpus','CpuQuota','CpuPeriod','CpusetCpus','Memory','MemorySwap']
 assert all(inspect['baseline']['HostConfig'][k]==inspect['candidate']['HostConfig'][k] for k in resources)
 ip=subprocess.check_output(['docker','inspect',args.origin_container,'--format','{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'],text=True).strip()
 def http(url,data=None,method=None):
- req=urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'},method=method)
+ req=urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json',**({'Authorization':'Bearer '+os.environ['RIVER_ADMIN_TOKEN']} if '/api/settings?' in url and method in ('PUT','POST') else {})},method=method)
  try:
   with urllib.request.urlopen(req,timeout=60) as response:return response.read(),dict(response.headers)
  except urllib.error.HTTPError as error:
@@ -67,7 +68,7 @@ try:
     else:raise RuntimeError('Readiness timeout')
     roster_count=len(js(api+'/api/s3/sources'))
     if args.require_empty_sources:assert roster_count==0,'Use fresh benchmark containers.'
-    js(api+'/api/settings/read-policy',dict(mode='adaptive',minimumSamples=8,maxOverfetchRatio=2,maxSourceRequests=4,serialTransport='sdk'),'PUT')
+    js(api+'/api/settings?section=read-policy',dict(mode='adaptive',minimumSamples=8,maxOverfetchRatio=2,maxSourceRequests=4,serialTransport='sdk'),'PUT')
     sid='pool-capacity-'+uuid.uuid4().hex;endpoint=f'http://{ip}:8000/{sid}'
     js(api+'/api/s3/sources',dict(id=sid,name=sid,bucket='fixture',region='us-east-1',endpoint=endpoint,accessKeyId='fixture',secretAccessKey='fixture',allowHttp=True),'POST')
     active_source=(api,sid)

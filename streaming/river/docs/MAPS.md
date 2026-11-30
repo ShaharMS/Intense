@@ -13,6 +13,8 @@ From the River directory, with Python and Pillow installed:
 
 ```sh
 python tools/maps/prepare-blue-marble.py
+export RIVER_SOURCE_COUNT=1 RIVER_SOURCE_1_TYPE=filesystem RIVER_SOURCE_1_ID=maps
+export RIVER_SOURCE_1_PATH="$PWD/corpus" RIVER_MAP_SOURCE=maps
 cargo run --release -p river-server
 ```
 
@@ -58,7 +60,8 @@ populated tiles). X counts east from the grid's west edge and Y counts south.
 EPSG:4326 starts with two columns and one row. EPSG:3857 starts with one column and one
 row. Missing coverage within the supported grid is transparent.
 
-River reads `maps/catalog.json` under `RIVER_CORPUS_ROOT` at startup. Set
+Select a named source with `RIVER_MAP_SOURCE`. For a filesystem source, River reads
+`maps/catalog.json` under its registered directory at startup. Set
 `RIVER_MAP_CATALOG` to select an explicit file. Each layer's `chunks` object maps
-`x/y` coordinates at `minZoom` to corpus-relative JP2 keys. Each JP2 is aligned to one
+`x/y` coordinates at `minZoom` to source-relative JP2 keys. Each JP2 is aligned to one
 complete chunk on that grid, with side length `256 × 2^(maxZoom − minZoom)`.

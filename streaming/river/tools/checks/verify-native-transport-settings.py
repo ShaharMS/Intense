@@ -31,9 +31,9 @@ class Origin(BaseHTTPRequestHandler):
   except (BrokenPipeError,ConnectionResetError):pass
 server=Server(('0.0.0.0',18998),Origin);threading.Thread(target=server.serve_forever,daemon=True).start();endpoint='http://host.docker.internal:18998/'+sid
 report=dict(passed=False,rows=rows,scope='Dedicated trial container, frozen50MB file for API/retry behavior. Full three-size latency comparisons are separate. Source unchanged. Fixture credentials only.')
-def policy():return json.loads(h.http(a.api+'/api/settings/read-policy'))
+def policy():return json.loads(h.http(a.api+'/api/settings?section=read-policy'))
 def select(mode):
- settings=policy()['settings'];settings['serialTransport']=mode;result=json.loads(h.http(a.api+'/api/settings/read-policy',settings,'PUT'));assert result['serialTransport']==mode
+ settings=policy()['settings'];settings['serialTransport']=mode;result=json.loads(h.http(a.api+'/api/settings?section=read-policy',settings,'PUT'));assert result['serialTransport']==mode
 def image(key):
  q=dict(image=endpoint+'/fixture/'+key,driver=c['driver'],edge='crop',tileSize=c['tileSize'],minZoom=0,maxZoom=c['maxZoom'],tilePixelRatio=1)
  return a.api+f"/streamer/v1/{c['z']}/{c['x']}/{c['y']}/tile.png?"+urlencode(q)
@@ -45,7 +45,7 @@ try:
  failures=[e for e in events if e['key']=='once.jp2' and e['status']==503];assert len(failures)==1
  native=[e for e in events if e['native']];observed=policy()['sources'][sid]['nativeSerialRequests'];assert observed==len(native) and observed>=2
  rows.append(dict(case='hot-switch-and-transient-retry',pixelsExact=True,failedRequests=1,nativeRequests=observed))
- exported=json.loads(h.http(a.api+'/api/settings/configuration'));assert exported['readPolicy']['serialTransport']=='curl'
+ exported=json.loads(h.http(a.api+'/api/settings?section=configuration'));assert exported['readPolicy']['serialTransport']=='curl'
  subprocess.run(['docker','restart',a.container],check=True,stdout=subprocess.DEVNULL)
  for _ in range(100):
   try:policy();break
@@ -61,7 +61,7 @@ try:
   rows.append(dict(case=key,attempts=3,elapsedMs=(time.monotonic()-t)*1000,retryAfterHonored=key=='retry-after.jp2'))
  select('sdk');before=len([e for e in events if e['native']]);body=h.http(image('sdk-again.jp2'));assert len([e for e in events if e['native']])==before
  actual=Image.open(io.BytesIO(body)).convert('RGB');assert actual.size==gold.size and actual.tobytes()==gold.tobytes()
- h.http(a.api+'/api/settings/configuration',exported,'PUT');assert policy()['settings']['serialTransport']=='curl';select('sdk')
+ h.http(a.api+'/api/settings?section=configuration',exported,'PUT');assert policy()['settings']['serialTransport']=='curl';select('sdk')
  rows.append(dict(case='sdk-switch-and-config-import',pixelsExact=True,sdkUsesNoNativeRequests=True,importRestoresTransport=True))
  report['passed']=True
 finally:

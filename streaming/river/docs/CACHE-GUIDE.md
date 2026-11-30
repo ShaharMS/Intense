@@ -72,7 +72,7 @@ have the same workload. Disabled adaptation pauses learning.
 
 ## Measured source overfetch
 
-`/api/settings/read-policy` reports per-source `actualOverfetch` for payload
+`/api/settings?section=read-policy` reports per-source `actualOverfetch` for payload
 preparation and `metadataOverfetch` separately. The numerator counts successful
 origin response bytes, including duplicate reads. The denominator is the unique
 intersection of those reads with consumer-requested byte intervals before block

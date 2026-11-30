@@ -684,10 +684,7 @@ fn benefit_measurement(name:&str,hits:u64,measured:u64)->serde_json::Value {
         "coverage":if hits>0{Some((measured as f64/hits as f64).min(1.0))}else{None},
         "reason":if method.is_none(){"Incremental/shared metadata ownership does not yet provide a reliable per-entry counterfactual rebuild cost; no invented timing feeds allocation"}else{"Producer elapsed time is measured; saved work on a later hit is an estimate, not a benchmarked latency gain. Inclusive costs from nested caches must not be summed."}})
 }
-pub fn diagnostics() -> serde_json::Value {
-    let (current, working) = working_set();
-    let automatic = std::env::var("RIVER_RESOURCE_AUTOMATIC_KEYS").unwrap_or_default();
-    let native=launcher_env().as_object().unwrap().keys().filter(|k|k.as_str()!="RIVER_RESOURCE_AUTOMATIC_KEYS").map(|key|(key.clone(),serde_json::json!({"value":std::env::var(key).ok(),"source":if automatic.split(',').any(|s|s==key){"automatic container CPU/memory plan"}else if std::env::var(key).is_ok_and(|v|!v.trim().is_empty()){"explicit environment/profile"}else{"automatic Rust fallback"}}))).collect::<BTreeMap<_,_>>();
+pub(crate) fn cache_rows() -> Vec<serde_json::Value> {
     let mut rows = vec![];
     let snapshots = samples();
     let held = retained_bytes();
@@ -699,6 +696,13 @@ pub fn diagnostics() -> serde_json::Value {
         let counts = found.map(|(_, c, _)| c);
         rows.push(serde_json::json!({"name":name,"purpose":cache_purpose(name),"averageRetainedEntryBytes":if occupancy.entries>0 {Some(occupancy.bytes/occupancy.entries)} else {None},"estimatedWorkAvoidedNanoseconds":counts.map_or(0,|c|c.estimated_avoided_ns.load(Ordering::Relaxed)),"benefitMeasurement":benefit_measurement(name,counts.map_or(0,|c|c.hits.load(Ordering::Relaxed)),counts.map_or(0,|c|c.measured_reuse_samples.load(Ordering::Relaxed))),"workAvoidanceCaveat":"Prior observed rebuild cost, not a measured speedup; nested cache estimates must not be summed", "allocation":allocation,"effectiveLimitBytes":effective(name,budget(name)),"occupancy":occupancy,"detachedActivePayloadBytes":if matches!(name.as_str(),"raster_results" | "ranges"){None}else{Some(held.get(name.as_str()).copied().unwrap_or(0))},"sharedPayloadBytesEvictedCumulative":counts.map_or(0,|c|c.shared_evicted_bytes.load(Ordering::Relaxed)),"hits":counts.map_or(0,|c|c.hits.load(Ordering::Relaxed)),"misses":counts.map_or(0,|c|c.misses.load(Ordering::Relaxed)),"evictions":counts.map_or(0,|c|c.evictions.load(Ordering::Relaxed)),"bytesOrWorkReused":counts.map_or(0,|c|c.avoided_bytes.load(Ordering::Relaxed)),"initialized":found.is_some(),"storage":if name.ends_with("_disk"){if budget(name)==0{"disabled"}else{"persistent volume"}}else{"process-local RAM"}}));
     }
+    rows
+}
+pub fn diagnostics() -> serde_json::Value {
+    let (current, working) = working_set();
+    let automatic = std::env::var("RIVER_RESOURCE_AUTOMATIC_KEYS").unwrap_or_default();
+    let native=launcher_env().as_object().unwrap().keys().filter(|k|k.as_str()!="RIVER_RESOURCE_AUTOMATIC_KEYS").map(|key|(key.clone(),serde_json::json!({"value":std::env::var(key).ok(),"source":if automatic.split(',').any(|s|s==key){"automatic container CPU/memory plan"}else if std::env::var(key).is_ok_and(|v|!v.trim().is_empty()){"explicit environment/profile"}else{"automatic Rust fallback"}}))).collect::<BTreeMap<_,_>>();
+    let rows = cache_rows();
     serde_json::json!({"cacheLearning":crate::cache_learning::diagnostics(),"plan":plan(),"storage":crate::storage_mode::snapshot(plan().memory_allowance_bytes),"adaptation":crate::adaptation::snapshot(),"externalCache":crate::shared_cache::diagnostics(),"nativeAndAdmissionSettings":native,"caches":rows,"runtimeAssetRegistryFloorBytes":8192*plan().source_io_concurrency,"processRssBytes":rss(),"cgroupCurrentBytes":current,"cgroupWorkingSetBytes":working,"effectivePressureWorkingSetBytes":effective_pressure_usage(working),"pressureAccounting":"process RSS or cgroup working set exceeding headroom outside River allowance, whichever is larger","activeDecodeReservationBytes":ACTIVE_MEMORY.load(Ordering::Relaxed),"activeDecodeWorkspaces":ACTIVE_WORKSPACES.load(Ordering::Relaxed),"memoryAdmissionWaiters":MEMORY_WAITERS.load(Ordering::Relaxed),"pressure":*pressure().lock().unwrap_or_else(|e|e.into_inner()),"replicas":"Each process owns independent RAM caches; volumes are separate unless explicitly shared. RAM ceilings are not process memory; active requests can retain Arc payloads after cache eviction. For ranges and encoded results, shared bytes at eviction are cumulative; active copies and allocator retention remain included in RSS."})
 }
 pub fn start() {

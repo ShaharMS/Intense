@@ -20,7 +20,7 @@ with (ROOT/'target/tests/read-feedback-server.log').open('w') as log:
   for i in range(a.count):
    start=time.perf_counter();data=get(base+'/streamer/v1/0/0/0/tile.png?'+urllib.parse.urlencode(dict(image=f's3://fixture/feedback-{i}.jp2',driver='openjpeg',tileSize=a.edge,maxZoom=12-(a.edge.bit_length()-1))));elapsed=(time.perf_counter()-start)*1000
    with Image.open(io.BytesIO(data)) as im:assert im.convert('RGB').tobytes()==expected,'Independent overview pixels differ'
-   policy=json.loads(get(base+'/api/settings/read-policy'));source=policy['sources']['fixture'];wire=json.loads(get('http://127.0.0.1:18992/__stats/'+sid))['wire']
+   policy=json.loads(get(base+'/api/settings?section=read-policy'));source=policy['sources']['fixture'];wire=json.loads(get('http://127.0.0.1:18992/__stats/'+sid))['wire']
    accounted=sum(source[k]['measuredOriginBytes']+source[k]['unmeasuredOriginBytes'] for k in ['actualOverfetch','metadataOverfetch'])
    assert accounted==wire['bytes'],(accounted,wire,source)
    feedback=source['actualOverfetch'];assert 1<=feedback['effectiveOptionalReadRatio']<=2

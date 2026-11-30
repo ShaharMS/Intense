@@ -1,18 +1,37 @@
-# Settings to learn when upgrading
+# River settings
 
-Start with UPGRADE-FROM-M1227.md. Keep the existing configuration and credentials.
+Keep the existing configuration and credentials.
 Startup reads JSON, then ENV overrides it. Dedicated live APIs take precedence in
 the running process. Not every live setting persists: cache-pool, adaptation and
 cache-learning changes are process-local; put durable startup choices in ENV/JSON.
 TLS, logging and sizing overrides require a restart. Importing a whole configuration
 replaces its source list; never import an empty example over existing connections.
 
-## New in this consolidation
+## Settings API
+
+Use `/api/settings` for all settings operations. An unqualified GET returns a public
+summary. Use `?section=encoding`, `drivers` or `read-policy` for public reads.
+Reading `configuration`, `adaptation`, `shared-cache` or `cache-learning`
+requires the administrator bearer token. Request `?section=configuration` explicitly
+to export credentials. Every PUT and POST requires `Authorization: Bearer <RIVER_ADMIN_TOKEN>`.
+
+PUT applies the JSON body for the selected section. For example, send
+`{"webpMethod":4}` to `/api/settings?section=encoding`. POST resets the chosen section.
+Configuration supports full replacement through PUT. GET and POST need no body.
+
+## Throughput and cache diagnostics
+
+GET `/api/throughput` for rolling tile output and per-source read rates, latency
+and concurrency. GET `/api/caching` for per-cache occupancy, budgets, hit/miss
+and eviction counts, the learning state and external cache counters. Both are
+read-only process-local snapshots. Swagger at `/docs/` describes counter scopes and units.
+
+## Runtime cache controls
 
 | Setting | Purpose | Live control |
 | --- | --- | --- |
-| `RIVER_CACHE_LEARNING=true` | Bounded workload-specific RAM-cache redistribution; explicit cache limits stay fixed | GET/PUT/DELETE `/api/settings/cache-learning` |
-| `RIVER_SHARED_CACHE_ENDPOINTS` | JSON array of independent Redis/Valkey endpoints, each with stable `id`, secret `url`, optional `weight` | GET/PUT/DELETE `/api/settings/shared-cache` |
+| `RIVER_CACHE_LEARNING=true` | Bounded workload-specific RAM-cache redistribution; explicit cache limits stay fixed | GET/PUT/POST `/api/settings?section=cache-learning` |
+| `RIVER_SHARED_CACHE_ENDPOINTS` | JSON array of independent Redis/Valkey endpoints, each with stable `id`, secret `url`, optional `weight` | GET/PUT/POST `/api/settings?section=shared-cache` |
 
 The new controls complement existing settings; they do not override source-request
 limits or CPU budgets. Learning transfers at most 5% of baseline per minute and
@@ -41,15 +60,15 @@ fill rate are shared across endpoints; each endpoint still costs worker connecti
 
 | Area | Main ENV settings | Inspect/manage |
 | --- | --- | --- |
-| Configuration | `RIVER_CONFIG_MODE`, `RIVER_CONFIGURATION_FILE`, `RIVER_ADMIN_TOKEN` | `/api/settings/configuration` |
+| Configuration | `RIVER_CONFIG_MODE`, `RIVER_CONFIGURATION_FILE`, `RIVER_ADMIN_TOKEN` | `/api/settings?section=configuration` |
 | Storage connections | `RIVER_S3_SOURCE_COUNT`, one-based `RIVER_S3_SOURCE_1_ID`, `_NAME`, `_BUCKET`, `_REGION`, `_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_SESSION_TOKEN`, `_PREFIX`, `_ALLOW_HTTP`, `_VIRTUAL_HOSTED_STYLE` | `/api/s3/sources` manages connections only; no bucket listing |
-| Drivers | `RIVER_ENABLED_DRIVERS`, `RIVER_ENABLE_NVIDIA` | `/api/drivers`, `/api/settings/drivers` |
-| Adaptation | `RIVER_AUTO_ADAPTATION_MODE` | `/api/settings/adaptation` |
+| Drivers | `RIVER_ENABLED_DRIVERS`, `RIVER_ENABLE_NVIDIA` | `/api/drivers`, `/api/settings?section=drivers` |
+| Adaptation | `RIVER_AUTO_ADAPTATION_MODE` | `/api/settings?section=adaptation` |
 | Overall resources | `RIVER_MEMORY_BUDGET_BYTES`, `RIVER_CACHE_MEMORY_BYTES`, `RIVER_DECODE_CONCURRENCY`, `RIVER_SOURCE_IO_CONCURRENCY` | `/api/diagnostics/resources` |
 | Per-cache ceilings | `RIVER_S3_RANGE_CACHE_BYTES`, `RIVER_S3_HEADER_CACHE_BYTES`, `RIVER_S3_INDEX_MEMORY_BYTES`, `RIVER_S3_PARSED_HEADER_CACHE_BYTES`, `RIVER_S3_PACKET_PLAN_CACHE_BYTES`, `RIVER_S3_PREPARED_PREFIX_CACHE_BYTES`, `RIVER_NATIVE_TILE_CACHE_BYTES`, `RIVER_RASTER_CACHE_BYTES`, `RIVER_ASSET_METADATA_CACHE_BYTES` | Configured limits, effective targets, occupancy and retained work are distinct |
-| Local/storage paths | `RIVER_CORPUS_ROOT`, `RIVER_S3_CACHE_ROOT` | Use `local:<relative-key>` for known local images |
-| Source planning | `RIVER_S3_ADAPTIVE_READS`, `RIVER_S3_SOURCE_MAX_REQUESTS`, `RIVER_S3_SERIAL_TRANSPORT` | `/api/settings/read-policy`; separate planned ranges, measured payload/metadata amplification and bounded feedback; `RIVER_S3_MINIMUM_SAMPLES` and `RIVER_S3_MAX_OVERFETCH_RATIO` bound learning |
-| Output | `RIVER_WEBP_METHOD` and existing encoding settings | `/api/settings/encoding`, `/api/formats` |
+| Named storage | `RIVER_SOURCE_COUNT`, one-based `RIVER_SOURCE_1_TYPE`, `_ID`, `_PATH` (filesystem) or the S3 fields above | `/api/sources` lists and manages both kinds |
+| Source planning | `RIVER_S3_ADAPTIVE_READS`, `RIVER_S3_SOURCE_MAX_REQUESTS`, `RIVER_S3_SERIAL_TRANSPORT` | `/api/settings?section=read-policy`; separate planned ranges, measured payload/metadata amplification and bounded feedback; `RIVER_S3_MINIMUM_SAMPLES` and `RIVER_S3_MAX_OVERFETCH_RATIO` bound learning |
+| Output | `RIVER_WEBP_METHOD` and existing encoding settings | `/api/settings?section=encoding`, `/api/formats` |
 | Console logs | `RIVER_LOG_LEVEL`, `RIVER_LOG_REQUEST_SUMMARY`, `RIVER_LOG_VERBOSE`, `RIVER_LOG_UNPROCESSABLE_LEVEL`, `RIVER_PRETTY_PRINT_LOGS` | Startup configuration; one summary per HTTP request by default |
 | Resource display | `RIVER_RESOURCE_DISPLAY=auto\|color\|unicode\|ascii\|off` | Startup display; same resource state remains available through the API |
 | Telemetry | `RIVER_OTEL_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` | Existing collector infrastructure remains separate |
@@ -140,3 +159,34 @@ Set `RIVER_REQUIRE_CHANNEL_LABELS=true` to require an explicit JP2 channel defin
 For sources without usable channel assignments, River displays one band as grayscale, two bands as opaque grayscale from band 1, and three as RGB in source order (or grayscale for a declared gray space). For four bands, `RIVER_UNDEFINED_FOUR_BAND_LAYOUT` accepts `rgb` (default), `bgr`, `rgba`, `bgra`, or `reject`. RGB/BGR ignore the fourth band for display. RGBA/BGRA use it as straight opacity. A declared grayscale colour space keeps grayscale display. The option applies across the deployment; restart River to change it. It also applies to four-component raw codestreams. An undefined band carries no wavelength information.
 
 Explicit JP2 associations take precedence, including BGR with an unspecified fourth channel. Conflicting assignments still produce a `channel_layout` diagnostic. Five or more source components require usable metadata. A 4–16 component sRGB or grayscale JP2 can omit any subset of auxiliary channels when all display colours are explicitly identified. River follows those colour assignments and any declared whole-image opacity. Without declared opacity it renders opaque pixels. Strict mode also requires labels for the remaining channels. Multiband ICC/palette transforms and per-colour opacity require an external display conversion. The structure diagnostic exposes `assumedDisplayLayout` when River applies an explicit fallback.
+
+## Named sources
+
+Mount the share on the host and expose it read-only at the configured absolute directory
+inside every serving replica. For path-based nvJPEG 2000 sidecar decoding, expose the same
+path to the worker and include it in `RIVER_NVJPEG2000_ALLOWED_ROOTS`.
+The same source configuration works for local drives, NFS and SMB.
+
+```dotenv
+RIVER_SOURCE_COUNT=1
+RIVER_SOURCE_1_TYPE=filesystem
+RIVER_SOURCE_1_ID=imagery
+RIVER_SOURCE_1_PATH=/mnt/imagery
+```
+
+Use `source://imagery/region/image.jp2` as the image parameter. URL-encode the
+entire locator when passing it as a URL component. For a named S3 source the
+key is relative to its configured prefix. Existing S3 URLs, untyped S3 JSON,
+`RIVER_S3_SOURCE_*` variables and `/api/s3/sources` remain supported.
+IDs are unique across both environment-variable families.
+
+To register or replace a filesystem source at runtime, POST
+`{"type":"filesystem","id":"imagery","path":"/mnt/imagery"}` to `/api/sources`.
+DELETE `/api/sources/imagery` to remove it. Changes involving filesystem roots
+(including configuration imports) require the existing `RIVER_ADMIN_TOKEN`
+as a bearer token. In JSON mode with a configuration file, API edits persist.
+Environment definitions override the saved configuration at startup.
+
+To migrate a former `RIVER_CORPUS_ROOT`, register its directory and replace
+`local:<key>` with `source://<id>/<key>`. Reopen old file-version IDs using
+the new locator. Mounts should be administered as trusted, read-only content.

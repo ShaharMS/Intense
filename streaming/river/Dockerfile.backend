@@ -94,7 +94,6 @@ ENV RIVER_BIND=0.0.0.0:8080 \
     RIVER_S3_STREAMED_PLT_ROI=true \
     RIVER_S3_PRECINCT_ROI=true \
     RIVER_S3_EXACT_SUPPORT=true \
-    RIVER_CORPUS_ROOT=/opt/river/corpus \
     RIVER_S3_CACHE_ROOT=/var/lib/river/s3-cache \
     RIVER_S3_CONNECTIONS_FILE=/var/lib/river/config/s3-connections.json \
     RIVER_LOCAL_SOURCE_CACHE_ROOT=/var/lib/river/s3-cache/local-sources \

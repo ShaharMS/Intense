@@ -31,8 +31,8 @@ class Origin(BaseHTTPRequestHandler):
    self.wfile.flush()
   except (BrokenPipeError,ConnectionResetError):pass
 server=Server(('0.0.0.0',18998),Origin);threading.Thread(target=server.serve_forever,daemon=True).start()
-def policy():return json.loads(h.http(a.api+'/api/settings/read-policy'))['settings']
-def select(mode):h.http(a.api+'/api/settings/read-policy',dict(policy(),serialTransport=mode),'PUT')
+def policy():return json.loads(h.http(a.api+'/api/settings?section=read-policy'))['settings']
+def select(mode):h.http(a.api+'/api/settings?section=read-policy',dict(policy(),serialTransport=mode),'PUT')
 def image(endpoint,key):
  q=dict(image=endpoint+'/fixture/'+key,driver=c['driver'],edge='crop',tileSize=c['tileSize'],minZoom=0,maxZoom=c['maxZoom'],tilePixelRatio=1)
  return a.api+f"/streamer/v1/{c['z']}/{c['x']}/{c['y']}/tile.png?"+urlencode(q)
@@ -75,16 +75,16 @@ try:
    except RuntimeError as error:assert 'physical request attempt limit' in str(error) or 'range request limit' in str(error) or 'range budget' in str(error),str(error)
    attempts=events[before:];assert len(attempts)==a.physical_limit,(mode,attempts)
    rows.append(dict(mode=mode,healthySourceStoppedAtBudget=len(attempts),fallbackDidNotBypassLimit=True))
- exported=json.loads(h.http(a.api+'/api/settings/configuration'))
+ exported=json.loads(h.http(a.api+'/api/settings?section=configuration'))
  assert all(next(s for s in exported['sources'] if s['id']==sid)['maxRetries'] in [0,2,4] for sid in sources)
  subprocess.run(['docker','restart',a.container],check=True,stdout=subprocess.DEVNULL)
  for _ in range(100):
   try:policy();break
   except (OSError,RuntimeError):time.sleep(.1)
  restored=json.loads(h.http(a.api+'/api/s3/sources'));assert all(next(s for s in restored if s['id']==sid)['maxRetries']==next(s for s in exported['sources'] if s['id']==sid)['maxRetries'] for sid in sources)
- h.http(a.api+'/api/settings/configuration',exported,'PUT');assert json.loads(h.http(a.api+'/api/settings/configuration'))['sources']==exported['sources']
+ h.http(a.api+'/api/settings?section=configuration',exported,'PUT');assert json.loads(h.http(a.api+'/api/settings?section=configuration'))['sources']==exported['sources']
  report.update(passed=True,restartPreservesLimits=True,configurationRoundtripExact=True)
 finally:
  for sid in sources:h.http(a.api+'/api/s3/sources/'+sid,method='DELETE')
- h.http(a.api+'/api/settings/read-policy',saved,'PUT');server.shutdown();report['events']=events;a.output.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+ h.http(a.api+'/api/settings?section=read-policy',saved,'PUT');server.shutdown();report['events']=events;a.output.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
 print(json.dumps({k:v for k,v in report.items() if k!='events'}))

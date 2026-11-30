@@ -1,15 +1,15 @@
 //! One private atomic configuration document; legacy files are read for migration.
 use std::{io::{Read,Write},path::PathBuf,sync::{Mutex,OnceLock}};
 use anyhow::{Result,ensure,Context};
-use super::{S3SourceInput,encoding_settings,read_policy};
+use super::{SourceInput,S3SourceInput,encoding_settings,read_policy};
 #[derive(Clone,serde::Serialize,serde::Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
-pub struct Document {#[serde(default,skip_serializing_if="Option::is_none")] pub cache_learning:Option<bool>,pub schema_version:u32,pub encoding:encoding_settings::Settings,pub read_policy:read_policy::Settings,pub sources:Vec<S3SourceInput>,#[serde(default,skip_serializing_if="Option::is_none")] pub enabled_drivers:Option<Vec<super::DecoderDriver>>,#[serde(default,skip_serializing_if="Option::is_none")] pub tls:Option<super::tls::Settings>,#[serde(default,skip_serializing_if="Option::is_none")] pub logging:Option<super::console_log::Settings>,#[serde(default,skip_serializing_if="Option::is_none")] pub auto_adaptation_mode:Option<String>,#[serde(default,skip_serializing_if="Option::is_none")] pub shared_cache:Option<super::shared_cache::Settings>}
+pub struct Document {#[serde(default,skip_serializing_if="Option::is_none")] pub cache_learning:Option<bool>,pub schema_version:u32,pub encoding:encoding_settings::Settings,pub read_policy:read_policy::Settings,pub sources:Vec<SourceInput>,#[serde(default,skip_serializing_if="Option::is_none")] pub enabled_drivers:Option<Vec<super::DecoderDriver>>,#[serde(default,skip_serializing_if="Option::is_none")] pub tls:Option<super::tls::Settings>,#[serde(default,skip_serializing_if="Option::is_none")] pub logging:Option<super::console_log::Settings>,#[serde(default,skip_serializing_if="Option::is_none")] pub auto_adaptation_mode:Option<String>,#[serde(default,skip_serializing_if="Option::is_none")] pub shared_cache:Option<super::shared_cache::Settings>}
 impl Document {
  pub fn validate(&self)->Result<()> {
   ensure!(self.schema_version==1,"schemaVersion must be 1");ensure!(self.encoding.webp_method<=6,"webpMethod must be 0 through 6");self.read_policy.validate()?;
   ensure!(self.sources.len()<=100,"At most 100 sources are supported");let mut ids=std::collections::HashSet::new();
-  for s in &self.sources {ensure!(ids.insert(&s.id),"Duplicate source ID");ensure!(s.access_key_id!="[redacted]" && s.secret_access_key!="[redacted]" && s.session_token.as_deref()!=Some("[redacted]"),"A redacted export cannot be imported; export with includeSecrets=true");}
+  for s in &self.sources {ensure!(ids.insert(s.id()),"Duplicate source ID");if let SourceInput::S3(s) = s {ensure!(s.access_key_id!="[redacted]" && s.secret_access_key!="[redacted]" && s.session_token.as_deref()!=Some("[redacted]"),"A redacted export cannot be imported; export with includeSecrets=true");}}
   if let Some(tls)=&self.tls {tls.validate()?;}
   super::adaptation::validate(self.auto_adaptation_mode.as_deref())?;
   if let Some(drivers)=&self.enabled_drivers {
@@ -97,32 +97,38 @@ fn apply_environment(mut document: Document) -> Result<Document> {
         });
     }
 
-    let count: Option<usize> = parse("RIVER_S3_SOURCE_COUNT")?;
-    if let Some(count) = count {
-        ensure!(count <= 100, "RIVER_S3_SOURCE_COUNT must be 0 through 100");
-        let mut sources = Vec::with_capacity(count);
+    let mut ids = std::collections::HashSet::new();
+    for prefix in ["RIVER_S3_SOURCE", "RIVER_SOURCE"] {
+        let count = parse::<usize>(&format!("{prefix}_COUNT"))?.unwrap_or(0);
+        ensure!(count <= 100, "At most 100 sources are supported");
         for index in 1..=count {
-            let key = |field| format!("RIVER_S3_SOURCE_{index}_{field}");
+            let key = |field| format!("{prefix}_{index}_{field}");
             let id = required(&key("ID"))?;
-            sources.push(S3SourceInput {
-                name: read(&key("NAME"))?.unwrap_or_else(|| id.clone()),
-                id,
-                endpoint: read(&key("ENDPOINT"))?,
-                bucket: required(&key("BUCKET"))?,
-                region: read(&key("REGION"))?.unwrap_or_else(super::default_s3_region),
-                prefix: read(&key("PREFIX"))?.unwrap_or_default(),
-                access_key_id: required(&key("ACCESS_KEY_ID"))?,
-                secret_access_key: required(&key("SECRET_ACCESS_KEY"))?,
-                session_token: read(&key("SESSION_TOKEN"))?,
-                allow_http: parse(&key("ALLOW_HTTP"))?.unwrap_or(false),
-                virtual_hosted_style: parse(&key("VIRTUAL_HOSTED_STYLE"))?.unwrap_or(false),
-                max_retries: parse(&key("MAX_RETRIES"))?,
-            });
-        }
-        let mut ids = std::collections::HashSet::new();
-        for source in sources {
-            ensure!(ids.insert(source.id.clone()), "Duplicate environment source ID");
-            document.sources.retain(|existing| existing.id != source.id);
+            ensure!(ids.insert(id.clone()), "Duplicate environment source ID");
+            let kind = if prefix == "RIVER_SOURCE" { required(&key("TYPE"))? } else { "s3".into() };
+            let source = match kind.as_str() {
+                "filesystem" => SourceInput::Filesystem(super::sources::FilesystemInput {
+                    kind: super::sources::FilesystemKind::Filesystem,
+                    name: read(&key("NAME"))?, id, path: required(&key("PATH"))?.into(),
+                }),
+                "s3" => SourceInput::S3(S3SourceInput {
+                    kind: None,
+                    name: read(&key("NAME"))?.unwrap_or_else(|| id.clone()),
+                    id,
+                    endpoint: read(&key("ENDPOINT"))?,
+                    bucket: required(&key("BUCKET"))?,
+                    region: read(&key("REGION"))?.unwrap_or_else(super::default_s3_region),
+                    prefix: read(&key("PREFIX"))?.unwrap_or_default(),
+                    access_key_id: required(&key("ACCESS_KEY_ID"))?,
+                    secret_access_key: required(&key("SECRET_ACCESS_KEY"))?,
+                    session_token: read(&key("SESSION_TOKEN"))?,
+                    allow_http: parse(&key("ALLOW_HTTP"))?.unwrap_or(false),
+                    virtual_hosted_style: parse(&key("VIRTUAL_HOSTED_STYLE"))?.unwrap_or(false),
+                    max_retries: parse(&key("MAX_RETRIES"))?,
+                }),
+                _ => anyhow::bail!("{} must be s3 or filesystem", key("TYPE")),
+            };
+            document.sources.retain(|existing| existing.id() != source.id());
             document.sources.push(source);
         }
     }
@@ -225,7 +231,7 @@ pub fn update(change:impl FnOnce(&mut Document)->Result<()>)->Result<Document> {
          assert_eq!(initial.encoding.webp_method, 2);
          assert_eq!(initial.read_policy.minimum_samples, 12);
          assert_eq!(initial.sources.len(), 1);
-         assert_eq!(initial.sources[0].bucket, "fixture");
+         assert!(matches!(&initial.sources[0], SourceInput::S3(s) if s.bucket == "fixture"));
          if !env_only() {
              assert_eq!(initial.read_policy.max_overfetch_ratio, 3);
          }

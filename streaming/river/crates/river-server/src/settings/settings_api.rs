@@ -1,12 +1,12 @@
 use super::*;
-pub async fn export(State(state):State<AppState>)->Response {
+async fn export(State(state):State<AppState>)->Response {
  let _guard=state.configuration_lock.lock().await;
  let mut value=match configuration::snapshot(){Ok(d)=>serde_json::to_value(d).unwrap(),Err(_)=>return persistence_error()};
  // The cache URL can contain credentials. Inspect its non-secret settings
  // through the shared-cache endpoint.
  if let Some(fields) = value.as_object_mut() { fields.remove("sharedCache"); }
- // Include in-memory sources too when persistence is intentionally unconfigured.
- let mut sources=state.s3_sources.read().await.values().map(|s|s.connection.clone()).collect::<Vec<_>>();sources.sort_by(|a,b|a.id.cmp(&b.id));value["sources"]=serde_json::to_value(sources).unwrap();
+ let sources=state.sources.read().await;
+ value["sources"]=serde_json::to_value(source_connections::inputs(&sources)).unwrap();
  value["readPolicy"]=read_policy::settings_view(&read_policy::settings());
  ([(axum::http::header::CACHE_CONTROL,"no-store")],Json(value)).into_response()
 }
@@ -17,7 +17,7 @@ pub struct AdaptationChange { mode: String }
 
 pub async fn get_adaptation() -> Json<serde_json::Value> { Json(adaptation::snapshot()) }
 
-fn require_admin(headers: &axum::http::HeaderMap) -> Option<Response> {
+pub(super) fn require_admin(headers: &axum::http::HeaderMap) -> Option<Response> {
     let allowed = std::env::var("RIVER_ADMIN_TOKEN").ok().filter(|value| !value.is_empty())
         .zip(headers.get(axum::http::header::AUTHORIZATION).and_then(|value| value.to_str().ok())
             .and_then(|value| value.strip_prefix("Bearer ")))
@@ -31,8 +31,7 @@ fn require_admin(headers: &axum::http::HeaderMap) -> Option<Response> {
         serde_json::json!({})))
 }
 
-pub async fn put_adaptation(headers: axum::http::HeaderMap, Json(change): Json<AdaptationChange>) -> Response {
-    if let Some(response) = require_admin(&headers) { return response; }
+async fn put_adaptation(Json(change): Json<AdaptationChange>) -> Response {
     if let Err(error) = adaptation::set_live(Some(&change.mode)) {
         return errors::reply(StatusCode::BAD_REQUEST, "invalid_adaptation_mode", error.to_string(), serde_json::json!({}));
     }
@@ -40,8 +39,7 @@ pub async fn put_adaptation(headers: axum::http::HeaderMap, Json(change): Json<A
     get_adaptation().await.into_response()
 }
 
-pub async fn reset_adaptation(headers: axum::http::HeaderMap) -> Response {
-    if let Some(response) = require_admin(&headers) { return response; }
+async fn reset_adaptation() -> Response {
     if adaptation::set_live(None).is_err() { return persistence_error(); }
     tokio::task::spawn_blocking(resources::reclaim);
     get_adaptation().await.into_response()
@@ -53,28 +51,29 @@ pub struct SharedCacheChange { settings: Option<shared_cache::Settings> }
 
 pub async fn get_shared_cache() -> Json<serde_json::Value> { Json(shared_cache::diagnostics()) }
 
-pub async fn put_shared_cache(headers: axum::http::HeaderMap, Json(change): Json<SharedCacheChange>) -> Response {
-    if let Some(response) = require_admin(&headers) { return response; }
+async fn put_shared_cache(Json(change): Json<SharedCacheChange>) -> Response {
     if let Err(error) = shared_cache::replace(change.settings).await {
         return errors::reply(StatusCode::BAD_REQUEST, "shared_cache_connection_failed", error.to_string(), serde_json::json!({}));
     }
     get_shared_cache().await.into_response()
 }
 
-pub async fn reset_shared_cache(headers: axum::http::HeaderMap) -> Response {
-    if let Some(response) = require_admin(&headers) { return response; }
+async fn reset_shared_cache() -> Response {
     if let Err(error) = shared_cache::reset().await {
         return errors::reply(StatusCode::BAD_GATEWAY, "shared_cache_connection_failed", error.to_string(), serde_json::json!({}));
     }
     get_shared_cache().await.into_response()
 }
 fn persistence_error()->Response {errors::reply(StatusCode::INTERNAL_SERVER_ERROR,"configuration_persistence_failed","Could not persist configuration. Check the configured file path, write access and free space; active settings were not replaced.",serde_json::json!({}))}
-pub async fn import(State(state):State<AppState>,Json(mut document):Json<configuration::Document>)->Response {
+async fn import(State(state):State<AppState>,Json(mut document):Json<configuration::Document>)->Response {
  if let Err(e)=document.validate(){return errors::reply(StatusCode::BAD_REQUEST,"invalid_configuration",e.to_string(),serde_json::json!({}));}
- let mut replacement=HashMap::new();
- for input in &document.sources {match source_from_input(input){Ok(s)=>{replacement.insert(s.id.clone(),s);},Err(_)=>return errors::reply(StatusCode::BAD_REQUEST,"invalid_s3_source","An imported S3 connection is invalid; no configuration was changed.",serde_json::json!({"sourceId":input.id}))}}
- let _guard=state.configuration_lock.lock().await;let _load=state.s3_load_lock.write().await;let mut sources=state.s3_sources.write().await;
+ let _guard=state.configuration_lock.lock().await;
  let Ok(existing) = configuration::snapshot() else { return persistence_error(); };
+ let replacement = match source_connections::build(&document.sources) {
+     Ok(sources) => sources,
+     Err(error) => return errors::reply(StatusCode::BAD_REQUEST,"invalid_source",error.to_string(),serde_json::json!({})),
+ };
+ let _load=state.source_load_lock.write().await;let mut sources=state.sources.write().await;
  document.shared_cache = existing.shared_cache;
  document.auto_adaptation_mode = existing.auto_adaptation_mode;
  if document.enabled_drivers.is_none() {
@@ -87,7 +86,7 @@ pub async fn import(State(state):State<AppState>,Json(mut document):Json<configu
  if let Some(enabled)=document.cache_learning {cache_learning::set(enabled);}
  state.tile_engines.apply_enabled(document.enabled_drivers.clone());
  encoding_settings::apply(document.encoding);read_policy::apply(document.read_policy);read_policy::reset_all();*sources=replacement;drop(sources);
- state.assets.write().await.retain(|id,asset|remote_asset_key(&id.0).is_none() && asset.source.as_ref().and_then(|s|s.remote.as_ref()).is_none_or(|r|r.local_path.is_some()));
+ state.assets.write().await.retain(|id,asset|remote_asset_key(&id.0).is_none() && asset.source.as_ref().and_then(|s|s.remote.as_ref()).is_none());
  Json(serde_json::json!({"schemaVersion":1,"applied":true,"persisted":configuration::persistence_enabled(),"sources":document.sources.len(),"credentialsReturned":false,"measurementsReset":true})).into_response()
 }
 pub async fn get_policy()->Response {
@@ -190,14 +189,87 @@ pub async fn put_drivers(State(state): State<AppState>, Json(settings): Json<Dri
 #[serde(deny_unknown_fields)]
 pub struct CacheLearningChange { enabled: bool }
 pub async fn get_cache_learning() -> Json<serde_json::Value> {Json(cache_learning::diagnostics())}
-pub async fn put_cache_learning(headers: axum::http::HeaderMap, Json(change): Json<CacheLearningChange>) -> Response {
-    if let Some(response)=require_admin(&headers) {return response;}
+async fn put_cache_learning(Json(change): Json<CacheLearningChange>) -> Response {
     cache_learning::set(change.enabled);
     tokio::task::spawn_blocking(resources::reclaim);
     get_cache_learning().await.into_response()
 }
-pub async fn reset_cache_learning(headers: axum::http::HeaderMap) -> Response {
-    if let Some(response)=require_admin(&headers) {return response;}
+async fn reset_cache_learning() -> Response {
     cache_learning::reset();tokio::task::spawn_blocking(resources::reclaim);
     get_cache_learning().await.into_response()
+}
+
+pub async fn admin_only(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if let Some(error) = require_admin(request.headers()) { return error; }
+    let mut response = next.run(request).await;
+    response.headers_mut().insert(axum::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Section { Encoding, Drivers, ReadPolicy, Configuration, Adaptation, SharedCache, CacheLearning }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection<S> { section: S }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inspection<S> { section: Option<S> }
+
+fn payload<T: serde::de::DeserializeOwned>(body: serde_json::Value) -> Result<Json<T>, Response> {
+    serde_json::from_value(body).map(Json).map_err(|error|
+        errors::reply(StatusCode::UNPROCESSABLE_ENTITY, "invalid_settings_body", error.to_string(), serde_json::json!({})))
+}
+
+pub async fn inspect(state: State<AppState>, headers: axum::http::HeaderMap, Query(query): Query<Inspection<Section>>) -> Response {
+    if matches!(query.section, Some(Section::Configuration | Section::Adaptation | Section::SharedCache | Section::CacheLearning)) {
+        if let Some(error) = require_admin(&headers) { return error; }
+    }
+    let mut response = match query.section {
+        Some(Section::Encoding) => get_encoding_settings().await.into_response(),
+        Some(Section::Drivers) => get_drivers(state).await,
+        Some(Section::ReadPolicy) => get_policy().await,
+        Some(Section::Configuration) => export(state).await,
+        Some(Section::Adaptation) => get_adaptation().await.into_response(),
+        Some(Section::SharedCache) => get_shared_cache().await.into_response(),
+        Some(Section::CacheLearning) => get_cache_learning().await.into_response(),
+        None => {
+            let _guard = state.configuration_lock.lock().await;
+            match configuration::snapshot() {
+                Ok(d) => Json(serde_json::json!({"encoding": d.encoding,
+                    "drivers":{"enabledDrivers": d.enabled_drivers},
+                    "read-policy":read_policy::settings_view(&d.read_policy)})).into_response(),
+                Err(_) => persistence_error(),
+            }
+        }
+    };
+    response.headers_mut().insert(axum::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+pub async fn update(state: State<AppState>, Query(query): Query<Selection<Section>>, Json(body): Json<serde_json::Value>) -> Result<Response, Response> {
+    Ok(match query.section {
+        Section::Encoding => put_encoding_settings(state, payload(body)?).await,
+        Section::Drivers => put_drivers(state, payload(body)?).await,
+        Section::ReadPolicy => put_policy(state, payload(body)?).await,
+        Section::Configuration => import(state, payload(body)?).await,
+        Section::Adaptation => put_adaptation(payload(body)?).await,
+        Section::SharedCache => put_shared_cache(payload(body)?).await,
+        Section::CacheLearning => put_cache_learning(payload(body)?).await,
+    })
+}
+
+pub async fn reset(state: State<AppState>, Query(query): Query<Selection<Section>>) -> Response {
+    match query.section {
+        Section::Encoding => put_encoding_settings(state, Json(encoding_settings::Settings {webp_method:4})).await,
+        Section::Drivers => put_drivers(state, Json(DriverSettings {enabled_drivers:None})).await,
+        Section::ReadPolicy => put_policy(state, Json(read_policy::Settings::default())).await,
+        Section::Configuration => errors::reply(StatusCode::BAD_REQUEST, "unsupported_settings_reset",
+            "Configuration cannot be reset. Select an individual setting or PUT a full configuration.", serde_json::json!({})),
+        Section::Adaptation => reset_adaptation().await,
+        Section::SharedCache => reset_shared_cache().await,
+        Section::CacheLearning => reset_cache_learning().await,
+    }
 }

@@ -402,6 +402,9 @@ impl TileEngine for CachedTileEngine {
         if request.source.memory.is_some() || request.source.prepared.as_ref().is_some_and(|p|p.file_ranges) { return self.engine.decode(request); }
         let acquire_started = std::time::Instant::now();
         let source_path = request.source.path.clone();
+        if !request.source.remote.as_ref().is_some_and(|reader| reader.local_path.as_ref() == Some(&source_path)) {
+            return self.engine.decode(request);
+        }
         let (lease, can_stage) = match self.cache.ready(&source_path) {
             Ok(lookup) => lookup,
             Err(error) => {

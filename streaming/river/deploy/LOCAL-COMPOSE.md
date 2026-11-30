@@ -65,8 +65,7 @@ Compose run, or historical report scripts that create per-experiment containers.
 Mutating tests belong in replicas; permanent Stable/LTS instances stay protected.
 Matched timing must explicitly match CPU/memory and disable telemetry on both
 comparison replicas. Use Compose exec for commands inside an existing slot.
-The old `verify-bundle-upgrade.py` runner is disabled because it creates foreign
-Compose projects. Upgrade checks must stage baseline/candidate images sequentially
+Upgrade checks stage baseline/candidate images sequentially
 in one replica and preserve its configuration/cache, within these same six slots.
 
 Private state is in ignored `deploy/local-stack.json` and
@@ -77,7 +76,7 @@ storage services and existing instrumentation are preserved. Never run down -v.
 CORS accepts any browser hosting origin by default, including credentialed
 requests and custom headers. Set global `RIVER_CORS_ORIGINS` or override an
 individual slot with `RIVER_<SLOT>_CORS_ORIGINS` to restrict origins explicitly.
-See `deploy/portable/agent-handoff/STREAMER-COMPATIBILITY.md` for the shared
+See [the tile API guide](../docs/TILES.md) for the shared
 tile-info/default256pixel pyramid contract; deployed availability follows releases.json.
 
 Local Compose and portable deployment default to 16 concurrent reads per

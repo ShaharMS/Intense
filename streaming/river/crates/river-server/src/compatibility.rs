@@ -7,7 +7,7 @@ pub(super) struct TileQuery { image:String, #[serde(default)] driver:String, lay
 impl TileQuery {
     pub(super) fn map_tile(key: &str, tile_size: u32, min_zoom: u8, max_zoom: u8) -> Self {
         Self {
-            image: format!("local:{key}"),
+            image: key.to_owned(),
             driver: String::new(),
             layers: None,
             tile_size: Some(tile_size),
@@ -63,20 +63,32 @@ fn default_max_zoom(width:u32,height:u32)->anyhow::Result<u8> {
 }
 
 async fn resolve_image(state:&AppState,image:&str)->std::result::Result<ImageState,Response> {
-    if let Some(key) = image.strip_prefix("local:") {
-        return resolve_local(state, key).await.map_err(|error| errors::reply(
-            StatusCode::UNPROCESSABLE_ENTITY, "local_image_unavailable",
-            format!("Cannot open the requested corpus image: {error:#}"), serde_json::json!({})));
-    }
     let mut id=image.to_owned();
-    if !state.assets.read().await.contains_key(&AssetId(id.clone())) && remote_asset_key(&id).is_none() {
-        let sources=state.s3_sources.read().await;
-        let matches=sources.values().filter_map(|source|source_key(image,&source.bucket,&source.region,source.endpoint.as_deref())
+    if let Some(locator) = image.strip_prefix("source://") {
+        let Some((source_id, key)) = locator.split_once('/') else {
+            return Err(errors::reply(StatusCode::BAD_REQUEST, "invalid_source_locator", "Expected source://<id>/<relative-key>", serde_json::json!({})));
+        };
+        let source = state.sources.read().await.get(source_id).cloned();
+        match source {
+            Some(Connection::Filesystem(_)) => return resolve_local(state, source_id, key).await.map_err(|error|
+                errors::reply(StatusCode::UNPROCESSABLE_ENTITY, "filesystem_image_unavailable", error.to_string(), serde_json::json!({}))),
+            Some(Connection::S3(s)) => {
+                if key.is_empty() || key.starts_with('/') {
+                    return Err(errors::reply(StatusCode::BAD_REQUEST, "invalid_source_locator", "Expected a relative object key", serde_json::json!({})));
+                }
+                let key = if s.prefix.is_empty() {key.to_owned()} else {format!("{}/{key}",s.prefix)};
+                id = remote_asset_id(source_id, &key);
+            }
+            None => return Err(errors::reply(StatusCode::NOT_FOUND, "source_not_found", "Unknown source ID", serde_json::json!({}))),
+        }
+    } else if !state.assets.read().await.contains_key(&AssetId(id.clone())) && remote_asset_key(&id).is_none() && !id.starts_with("filev-") {
+        let sources=state.sources.read().await;
+        let matches=sources.values().filter_map(|s| match s {Connection::S3(s) => Some(s), _ => None}).filter_map(|source|source_key(image,&source.bucket,&source.region,source.endpoint.as_deref())
             .filter(|key|source.prefix.is_empty() || key==&source.prefix || key.starts_with(&format!("{}/",source.prefix)))
             .map(|key|(source.id.clone(),key))).collect::<Vec<_>>();
         if matches.len()!=1 {
             return Err((StatusCode::BAD_REQUEST,Json(serde_json::json!({"code":"unresolved_image_url",
-                "message":"Use an asset ID, an S3 locator, or an s3:// / HTTP object URL belonging to exactly one connected S3 source."}))).into_response());
+                "message":"Use source://<id>/<relative-key>, an asset ID, an S3 locator, or an s3:// / HTTP object URL belonging to exactly one connected S3 source."}))).into_response());
         }
         id=remote_asset_id(&matches[0].0,&matches[0].1);
     }
@@ -91,23 +103,28 @@ async fn resolve_image(state:&AppState,image:&str)->std::result::Result<ImageSta
 }
 
 /// Explicit local key lookup. Never enumerate the corpus or accept host paths.
-pub(super) async fn resolve_local(state: &AppState, key: &str) -> anyhow::Result<ImageState> {
+pub(super) async fn resolve_local(state: &AppState, source_id: &str, key: &str) -> anyhow::Result<ImageState> {
     anyhow::ensure!(!key.is_empty() && !std::path::Path::new(key).is_absolute()
         && std::path::Path::new(key).components().all(|c| matches!(c, std::path::Component::Normal(_))),
-        "Use local:<relative image key> without parent-directory components");
-    let root = PathBuf::from(std::env::var_os("RIVER_CORPUS_ROOT").unwrap_or_else(|| "corpus".into()));
+        "Use a relative image key without parent-directory components");
+    let _load = state.source_load_lock.read().await;
+    let Some(Connection::Filesystem(source)) = state.sources.read().await.get(source_id).cloned() else {
+        anyhow::bail!("Filesystem source is unavailable");
+    };
+    let root = source.path;
+    let identity_source = source.id;
+
     let locator_key = key.to_owned();
     let key = key.to_owned();
-    let (path, id) = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
-        let root = root.canonicalize()?;
+    let (path, id, root) = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        // The root was canonicalized when the source was registered.
         let path = root.join(key).canonicalize()?;
-        anyhow::ensure!(path.starts_with(&root) && path.is_file(), "Image must be a file inside RIVER_CORPUS_ROOT");
-        let id = AssetId(file_version_id(&path)?);
-        Ok((path, id))
+        let id = AssetId(file_version_id(&identity_source, &root, &path)?);
+        Ok((path, id, root))
     }).await??;
     if let Some(asset) = state.assets.read().await.get(&id).cloned() { return Ok(asset); }
     let gate = {
-        let mut gates = state.s3_object_loads.lock().await;
+        let mut gates = state.object_loads.lock().await;
         gates.retain(|_, gate| gate.strong_count() > 0);
         if let Some(gate) = gates.get(&id.0).and_then(std::sync::Weak::upgrade) { gate }
         else { let gate = Arc::new(Mutex::new(())); gates.insert(id.0.clone(), Arc::downgrade(&gate)); gate }
@@ -117,7 +134,13 @@ pub(super) async fn resolve_local(state: &AppState, key: &str) -> anyhow::Result
     let _permit = state.source_io_slots.clone().acquire_owned().await?;
     let runtime = tokio::runtime::Handle::current();
     let cache = state.s3_range_cache.clone();
-    let (reader, _) = tokio::task::spawn_blocking(move || remote_source::RemoteSource::open_file(&path, runtime, cache)).await??;
+    let reader_id = source_id.to_owned();
+    let expected_id = id.clone();
+    let reader = tokio::task::spawn_blocking(move || -> anyhow::Result<_> {
+        let (reader, _) = remote_source::RemoteSource::open_named_file(&path, Some(reader_id.clone()), runtime, cache)?;
+        anyhow::ensure!(file_version_id(&reader_id, &root, &path)? == expected_id.0, "File changed while opening it");
+        Ok(reader)
+    }).await??;
     let header = &reader.header;
     let mut source = Jpeg2000Source::from_header_layout(reader.local_path.clone().unwrap(), header.width, header.height, Some(header.layout));
     source.reference_origin = header.image_origin;
@@ -136,7 +159,8 @@ pub(super) async fn resolve_local(state: &AppState, key: &str) -> anyhow::Result
         }, source: Some(source),
     };
     let locator_id = id.0.clone();
-    let saved = tokio::task::spawn_blocking(move || image_state::remember_locator(&locator_id,"",&locator_key)).await?;
+    let locator_source = source_id.to_owned();
+    let saved = tokio::task::spawn_blocking(move || image_state::remember_locator(&locator_id,&locator_source,&locator_key)).await?;
     if let Err(error) = saved { tracing::warn!(%error,"Could not retain local image locator; reopen the original local key after metadata eviction"); }
     state.assets.write().await.insert(id, asset.clone());
     Ok(asset)

@@ -70,7 +70,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}
@@ -119,7 +123,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}
@@ -168,7 +176,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}
@@ -222,7 +234,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}
@@ -267,7 +283,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}
@@ -312,7 +332,11 @@ services:
       RIVER_ENABLE_NVIDIA: ${RIVER_ENABLE_NVIDIA:-false}
       RIVER_S3_CONNECTIONS_FILE: /var/lib/river/config/s3-connections.json
       RIVER_S3_CACHE_ROOT: /var/lib/river/s3-cache
-      RIVER_CORPUS_ROOT: /opt/river/corpus
+      RIVER_SOURCE_COUNT: '1'
+      RIVER_SOURCE_1_TYPE: filesystem
+      RIVER_SOURCE_1_ID: local-files
+      RIVER_SOURCE_1_PATH: /opt/river/corpus
+      RIVER_MAP_SOURCE: local-files
       RIVER_S3_ADAPTIVE_READS: ${RIVER_S3_ADAPTIVE_READS:-observe}
       RIVER_S3_SOURCE_MAX_REQUESTS: ${RIVER_S3_SOURCE_MAX_REQUESTS:-16}
       RIVER_S3_MAX_RETRIES: ${RIVER_S3_MAX_RETRIES:-2}

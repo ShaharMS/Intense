@@ -1,10 +1,11 @@
 # River
 
 River serves JPEG 2000 imagery directly from configured sources through WMTS and HTTP tile requests. Swagger is available at `/docs/`.
-There is no viewer, image catalog, bucket browser or registration requirement.
+Open a known image directly by its source locator.
 
 - [Deployment](docs/DEPLOYMENT.md)
-- [Changes from m1227](docs/UPGRADE-FROM-M1227.md)
+- [Source and runtime settings](docs/SETTINGS.md)
+- [Tile API](docs/TILES.md)
 - [Cache behavior and learning](docs/CACHE-GUIDE.md)
 - [Release qualification](deploy/releases.json)
 

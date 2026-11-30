@@ -71,7 +71,7 @@ try:
         try:request('/streamer/v1/0/0/0/'+suffix)
         except HTTPError as error:assert error.code==400
         else:raise AssertionError('Invalid compatibility input was accepted')
-    spec=json.loads(request('/openapi.json')[0]);assert spec['paths']['/streamer/v1/{z}/{x}/{y}/tile.{ext}']['get']['tags']==['Compatibility']
+    spec=json.loads(request('/openapi.json')[0]);assert spec['paths']['/streamer/v1/{z}/{x}/{y}/tile.{ext}']['get']['tags']==['Tiles']
     drivers=json.loads(request('/api/drivers')[0])
     for driver in drivers:
         if driver['id']!='nvjpeg2000':continue

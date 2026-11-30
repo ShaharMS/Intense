@@ -14,14 +14,14 @@ try:
  if a.restricted:origins=origins[:1]
  for origin in origins:
   for method in ['GET','HEAD','POST','PUT','DELETE','PATCH','OPTIONS']:
-   status,h=request('/api/settings/read-policy',origin,'OPTIONS',{'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization,content-type,range,if-none-match,x-requested-with,traceparent,x-client-version','Access-Control-Request-Private-Network':'true'})
+   status,h=request('/api/settings?section=read-policy',origin,'OPTIONS',{'Access-Control-Request-Method':method,'Access-Control-Request-Headers':'authorization,content-type,range,if-none-match,x-requested-with,traceparent,x-client-version','Access-Control-Request-Private-Network':'true'})
    assert 200<=status<300,(status,h);assert h.get('access-control-allow-origin')==origin,h
    assert h.get('access-control-allow-credentials')=='true',h;assert method in h.get('access-control-allow-methods','').split(','),h
    assert set(['authorization','content-type','range','if-none-match','x-requested-with','traceparent','x-client-version'])<=set(x.strip().lower() for x in h.get('access-control-allow-headers','').split(',')),h
    assert h.get('access-control-allow-private-network')=='true',h
    assert set(['origin','access-control-request-method','access-control-request-headers','access-control-request-private-network'])<=set(x.strip().lower() for x in h.get('vary','').split(',')),h
    assert h.get('access-control-max-age')=='600',h;record('preflight',origin=origin,method=method,status=status)
-  for path,method,expected in [('/health','GET',200),('/health','HEAD',200),('/openapi.json','GET',200),('/api/settings/read-policy','GET',200),('/health','PATCH',405),('/api/assets/not-a-real-asset/manifest','GET',404),('/api/tiles/https%3A%2F%2Funconnected.invalid%2Ftest.jp2','GET',400),('/streamer/v1/0/0/0/tile.png?image=https%3A%2F%2Funconnected.invalid%2Ftest.jp2','GET',400)]:
+  for path,method,expected in [('/health','GET',200),('/health','HEAD',200),('/openapi.json','GET',200),('/api/settings?section=read-policy','GET',200),('/health','PATCH',405),('/api/assets/not-a-real-asset/manifest','GET',404),('/api/tiles/https%3A%2F%2Funconnected.invalid%2Ftest.jp2','GET',400),('/streamer/v1/0/0/0/tile.png?image=https%3A%2F%2Funconnected.invalid%2Ftest.jp2','GET',400)]:
    status,h=request(path,origin,method);assert status==expected,(path,status,h)
    assert h.get('access-control-allow-origin')==origin,(path,h);assert h.get('access-control-allow-credentials')=='true',h
    exposed=set(x.strip().lower() for x in h.get('access-control-expose-headers','').split(','))

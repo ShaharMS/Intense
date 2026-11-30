@@ -67,7 +67,7 @@ try:
    if a.record_ranges:
     row['originRanges']=list(range_events.get(sid,[]))
     assert len(row['originRanges'])==row['origin']['gets'],'Origin attempt log incomplete'
-    policy=json.loads(h.http(a.api+'/api/settings/read-policy'))
+    policy=json.loads(h.http(a.api+'/api/settings?section=read-policy'))
     row['readPolicy']=policy['settings'];row['sourceObservation']=policy['sources'].get(sid)
    report['rows'].append(row)
   finally:h.http(a.api+'/api/s3/sources/'+sid,method='DELETE')

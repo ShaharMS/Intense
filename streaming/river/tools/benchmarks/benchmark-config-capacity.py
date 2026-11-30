@@ -1,4 +1,5 @@
 """Bounded same-image capacity screen: one shared S3 source, distinct frozen keys."""
+import os
 import argparse,concurrent.futures,hashlib,io,ipaddress,itertools,json,statistics,subprocess,threading,time,urllib.request,urllib.parse,uuid
 from pathlib import Path
 from PIL import Image
@@ -12,7 +13,7 @@ profiles={'latency':(1,16),'balanced':(4,16),'throughput':(8,4)}
 def run(*args):return subprocess.check_output(list(args),text=True).strip()
 def http(url,data=None,method=None):
  try:
-  with urllib.request.urlopen(urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json'},method=method),timeout=40) as r:return r.read(),{k.lower():v for k,v in r.headers.items()}
+  with urllib.request.urlopen(urllib.request.Request(url,data=None if data is None else json.dumps(data).encode(),headers={'Content-Type':'application/json',**({'Authorization':'Bearer '+os.environ['RIVER_ADMIN_TOKEN']} if '/api/settings?' in url and method in ('PUT','POST') else {})},method=method),timeout=40) as r:return r.read(),{k.lower():v for k,v in r.headers.items()}
  except urllib.error.HTTPError as e:e.add_note(e.read(4096).decode(errors='replace'));raise
 def js(url,*args,**kwargs):return json.loads(http(url,*args,**kwargs)[0])
 def stop_owned(name):
@@ -65,7 +66,7 @@ try:
      if time.monotonic()>deadline:raise
      time.sleep(.1)
    cfg=json.loads(run('docker','inspect',slot))[0];assert cfg['NetworkSettings']['Networks'][network]['IPAddress']==slot_ip
-   js(api+'/api/settings/read-policy',dict(mode='adaptive',minimumSamples=8,maxSourceRequests=8,maxOverfetchRatio=2,serialTransport='sdk'),'PUT')
+   js(api+'/api/settings?section=read-policy',dict(mode='adaptive',minimumSamples=8,maxSourceRequests=8,maxOverfetchRatio=2,serialTransport='sdk'),'PUT')
    sid='capacity-'+uuid.uuid4().hex;endpoint='http://'+origin_ip+':8000/'+sid
    js(api+'/api/s3/sources',dict(id=sid,name=sid,bucket='fixture',region='us-east-1',endpoint=endpoint,accessKeyId='fixture',secretAccessKey='fixture',allowHttp=True),'POST')
    stats_url=control+'/__stats/'+sid;assert not any(js(stats_url)['wire'].values());cohort_net_before=js(control+'/__netstat')
@@ -87,8 +88,8 @@ try:
    warm=batch();assert js(stats_url)['wire']==wire
    for a,b in zip(cold,warm):assert a['body']==b['body']
    def values(rows):return dict(batchMs=(max(r['end'] for r in rows)-min(r['start'] for r in rows))*1000,clientMs=[r['ms'] for r in rows],responseBytes=[len(r['body']) for r in rows],headers=[r['headers'] for r in rows])
-   row=dict(case=case['name'],clients=n,round=round_,profile=profile,cold=values(cold),warm=values(warm),wire=wire,coldMemoryPeakBytes=cold_peak,memoryEvents=run('docker','exec',slot,'cat','/sys/fs/cgroup/memory.events'),observations=js(api+'/api/settings/read-policy')['sources'][sid],pixelsExact=True,repeatIoZero=True)
-   row.update(resources={k:cfg['HostConfig'][k] for k in ['NanoCpus','CpusetCpus','Memory','MemorySwap']},environmentSha256=hashlib.sha256(json.dumps(sorted(cfg['Config']['Env'])).encode()).hexdigest(),publicSettings=dict(encoding=js(api+'/api/settings/encoding'),readPolicy=js(api+'/api/settings/read-policy')['settings']),originPressure=origin_snapshot['pressure'],originNetworkBefore=cohort_net_before,originNetworkAfter=js(control+'/__netstat'))
+   row=dict(case=case['name'],clients=n,round=round_,profile=profile,cold=values(cold),warm=values(warm),wire=wire,coldMemoryPeakBytes=cold_peak,memoryEvents=run('docker','exec',slot,'cat','/sys/fs/cgroup/memory.events'),observations=js(api+'/api/settings?section=read-policy')['sources'][sid],pixelsExact=True,repeatIoZero=True)
+   row.update(resources={k:cfg['HostConfig'][k] for k in ['NanoCpus','CpusetCpus','Memory','MemorySwap']},environmentSha256=hashlib.sha256(json.dumps(sorted(cfg['Config']['Env'])).encode()).hexdigest(),publicSettings=dict(encoding=js(api+'/api/settings?section=encoding'),readPolicy=js(api+'/api/settings?section=read-policy')['settings']),originPressure=origin_snapshot['pressure'],originNetworkBefore=cohort_net_before,originNetworkAfter=js(control+'/__netstat'))
    assert all(row['originNetworkAfter'][k]==cohort_net_before[k] for k in ['ListenDrops','ListenOverflows'])
    assert row['originPressure']['peak']<=8,'Shared-source limit exceeded'
    assert 'oom_kill 0' in row['memoryEvents']
